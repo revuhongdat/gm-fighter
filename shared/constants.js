@@ -73,6 +73,8 @@ export function emptyInput() {
     light: false,   // Alias cho J
     heavy: false,   // Alias cho K
     special: false, // Alias cũ cho U -> cũng chỉ ra đấm tay nếu không vuốt tổ hợp
+    special1: false, // Nút chiêu cảm ứng, tách khỏi U và các đòn thường
+    special2: false,
     guard: false,
     super: false,
   };

@@ -62,6 +62,8 @@ const initialX = fightStateP1.state.fighters.p1.x;
 p1.ws.send(JSON.stringify({ type: 'input', input: { right: true } }));
 const movedTv = await waitFor(tv, (m) => m.type === 'game_state' && m.state.fighters.p1.x > initialX + 15, 3000);
 assert.equal(movedTv.spectatorCount, 1);
+// Dừng ở xa để đòn tức thì của Đạt không ngắt lệnh Hoàng nếu hai gói đến lệch một tick.
+p1.ws.send(JSON.stringify({ type: 'input', input: {} }));
 
 const startTick = movedTv.state.tick;
 const last = await waitFor(tv, (m) => m.type === 'game_state' && m.state.tick >= startTick + TICK_RATE);
@@ -69,6 +71,16 @@ const states = tv.msgs.filter((m) => m.type === 'game_state' && m.state.tick >= 
 const rate = (states.length - 1) * 1000 / (last.receivedAt - movedTv.receivedAt);
 assert.ok(rate > TICK_RATE * 0.8 && rate < TICK_RATE * 1.2, `Nhịp TV bất thường: ${rate.toFixed(1)} Hz`);
 console.log(`TV trung bình ${rate.toFixed(1)} Hz. Chọn đủ ${FIGHTER_LIST.length} tướng cho CPU.`);
+
+// Chạm và nhả trước tick kế tiếp. Máy chủ phải giữ được cả hai lệnh và phát đúng chiêu cho TV.
+for (const [client, input] of [[p1, { special2: true }], [p2, { special1: true }]]) {
+  client.ws.send(JSON.stringify({ type: 'input', input }));
+  client.ws.send(JSON.stringify({ type: 'input', input: {} }));
+}
+for (const [slot, index] of [['p1', 2], ['p2', 1]]) {
+  await waitFor(tv, (m) => m.events?.some((e) => e.type === 'special_cast' && e.slot === slot && e.skillIndex === index));
+}
+console.log('TV nhận đúng chiêu khi P1 và P2 chạm nhanh.');
 
 if (process.argv.includes('--full')) {
   const attack = (data) => {
@@ -88,6 +100,7 @@ if (process.argv.includes('--full')) {
   p1.ws.off('message', attack);
   await wait(200);
   assert.equal(tv.msgs.filter((m) => m.state?.phase === 'MATCH_OVER').length, 1);
+  tv.msgs.length = 0; // Chỉ xét INTRO mới sau yêu cầu tái đấu.
   p1.ws.send(JSON.stringify({ type: 'rematch' }));
   await waitFor(tv, (m) => m.state?.phase === 'INTRO' && m.state.round === 1);
   console.log('Kết thúc BO3 & Rematch TV PASS!');

@@ -1,10 +1,11 @@
-import { DT, MatchPhase } from '/shared/constants.js';
+import { DT, MAX_RAGE, MatchPhase } from '/shared/constants.js';
 import { blendFrames, NetworkFrames } from './motion.js';
-import { FightingEngine, computeAIInput } from '/shared/engine.js';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=touch1';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js';
 import { SoundEngine } from './audio.js';
 import { NetworkClient } from './network.js';
-import { GameRenderer } from './renderer.js';
+import { GameRenderer } from './renderer.js?v=touch1';
+import { TouchControls, touchLayout } from './touch.js';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -37,9 +38,18 @@ const appState = {
 const pressedKeys = new Set();
 const tappedKeys = new Set();
 const active = (code) => pressedKeys.has(code) || tappedKeys.has(code);
+const touch = new TouchControls(document.getElementById('touch-controls'), sendInput);
+
+// Xoá cả các lần chạm chưa được mô phỏng khi tạm dừng, đổi màn hình hoặc mất focus.
+function clearInputs() {
+  pressedKeys.clear();
+  tappedKeys.clear();
+  touch.reset();
+  sendInput();
+}
 
 function readP1Input() {
-  return {
+  return touch.merge({
     left: active('KeyA'),
     right: active('KeyD'),
     up: active('KeyW'),
@@ -48,11 +58,11 @@ function readP1Input() {
     kick: active('KeyK'),
     guard: active('KeyL'),
     super: active('KeyI'),
-  };
+  }, 0);
 }
 
 function readP2Input() {
-  return {
+  return touch.merge({
     left: active('ArrowLeft'),
     right: active('ArrowRight'),
     up: active('ArrowUp'),
@@ -61,7 +71,7 @@ function readP2Input() {
     kick: active('Digit2') || active('Numpad2'),
     guard: active('Digit3') || active('Numpad3'),
     super: active('Digit5') || active('Numpad5'),
-  };
+  }, 1);
 }
 
 function readSinglePlayerInput() {
@@ -82,6 +92,7 @@ const screens = {
 };
 
 function showScreen(name) {
+  if (name !== 'match' && screens.match.classList.contains('active')) clearInputs();
   Object.entries(screens).forEach(([key, el]) => el.classList.toggle('active', key === name));
 }
 
@@ -149,6 +160,8 @@ const net = new NetworkClient((msg) => {
     return;
   }
   if (msg.type === 'opponent_left') {
+    clearInputs();
+    touch.root.inert = true;
     document.getElementById('disconnect-panel').classList.remove('hidden');
   }
 });
@@ -266,6 +279,16 @@ function renderSlotCard(slot, fighterId) {
     <span class="role-tag">${f.role}</span>
   `;
 
+  if (touchLayout.matches) {
+    moves.innerHTML = `
+      <div class="move-item"><strong>Đấm / Đá</strong><span>Chạm liên tiếp để nối đòn</span></div>
+      <div class="move-item"><strong>↓ + Đấm / Đá</strong><span>Đấm thấp hoặc quét chân</span></div>
+      <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong><span>${f.moves.special1.rageCost} Nộ</span></div>
+      <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong><span>${f.moves.special2.rageCost} Nộ</span></div>
+      <div class="move-item"><strong>[Cuối] ${f.moves.finishHim.name}</strong><span>${MAX_RAGE} Nộ</span></div>
+    `;
+    return;
+  }
   const isP2Local = slot === 'p2' && appState.mode === 'local';
   const jKey = isP2Local ? '1' : 'J';
   const kKey = isP2Local ? '2' : 'K';
@@ -285,6 +308,8 @@ function renderSlotCard(slot, fighterId) {
 function enterMatchScreen(isTvMode) {
   pressedKeys.clear();
   tappedKeys.clear();
+  touch.setup(appState);
+  touch.root.inert = false;
   appState.lastSentInputJson = '';
   appState.paused = false;
   appState.showedResult = false;
@@ -310,9 +335,12 @@ function startLocalMatch() {
   enterMatchScreen(false);
 }
 
-function syncMatchOverPanel(state) {
+function syncMatchUI(state) {
+  touch.update(state);
   if (appState.showedResult || state.phase !== MatchPhase.MATCH_OVER || !state.winnerSlot) return;
   appState.showedResult = true;
+  clearInputs();
+  touch.root.inert = true;
   document.getElementById('btn-pause').classList.add('hidden');
   const winner = state.fighters[state.winnerSlot];
   const cfg = getFighterConfig(winner.fighterId);
@@ -352,12 +380,12 @@ function startRenderLoop() {
         appState.accumulator -= DT;
       }
       renderer.render(blendFrames(previous, current, appState.accumulator / DT), appState.netNames, nowSec);
-      syncMatchOverPanel(current);
+      syncMatchUI(current);
     } else {
       const frame = appState.netFrames.sample(now);
       if (frame) {
         renderer.render(frame, appState.netNames, nowSec);
-        syncMatchOverPanel(frame);
+        syncMatchUI(frame);
       } else {
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#090d16';
@@ -381,17 +409,15 @@ function stopRenderLoop() {
 
 function leaveToTitle() {
   stopRenderLoop();
+  showScreen('title');
   net.send({ type: 'leave_room' });
   appState.roomCode = null;
   appState.mySlot = null;
   appState.localEngine = null;
-  pressedKeys.clear();
-  tappedKeys.clear();
   appState.netFrames = new NetworkFrames();
   appState.aiInRoom = false;
   screens.match.classList.remove('tv-mode');
   document.getElementById('tv-live-badge').classList.add('hidden');
-  showScreen('title');
 }
 
 function sendInput() {
@@ -406,9 +432,9 @@ function sendInput() {
 function pauseLocal(paused) {
   if (!appState.localEngine || appState.showedResult || appState.paused === paused ||
       !screens.match.classList.contains('active')) return;
-  pressedKeys.clear();
-  tappedKeys.clear();
+  clearInputs();
   appState.paused = paused;
+  touch.root.inert = paused;
   document.getElementById('pause-panel').classList.toggle('hidden', !paused);
   if (paused) { stopRenderLoop(); document.getElementById('btn-resume').focus(); }
   else { sound.startBgm(); startRenderLoop(); }
@@ -431,13 +457,17 @@ window.addEventListener('keyup', (e) => {
 });
 
 function releaseInputs() {
-  pressedKeys.clear();
-  tappedKeys.clear();
-  sendInput();
+  clearInputs();
   pauseLocal(true);
 }
 window.addEventListener('blur', releaseInputs);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInputs(); });
+// Khi xoay máy, vị trí cũ của cần ảo không còn khớp với ngón tay.
+matchMedia('(orientation: landscape)').addEventListener('change', () => touch.reset());
+touchLayout.addEventListener('change', () => {
+  if (screens.match.classList.contains('active')) touch.setup(appState);
+  if (screens.select.classList.contains('active')) renderSelectScreen();
+});
 
 document.getElementById('btn-pause').addEventListener('click', () => pauseLocal(true));
 document.getElementById('btn-resume').addEventListener('click', () => pauseLocal(false));
@@ -561,6 +591,7 @@ document.getElementById('btn-toggle-sfx').addEventListener('click', (e) => {
 document.getElementById('btn-toggle-crt').addEventListener('click', () => {
   document.getElementById('crt-overlay').classList.toggle('hidden');
 });
+document.getElementById('btn-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
 document.getElementById('btn-fullscreen').addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   else document.exitFullscreen?.().catch(() => {});

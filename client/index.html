@@ -2,12 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#090f1e" />
   <title>GYMO FIGHTER — Arcade Office Brawl</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/mobile-lobby.css" />
+  <link rel="stylesheet" href="/touch.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -28,16 +31,16 @@
           </button>
           <button id="btn-mode-local" class="arcade-btn secondary">
             <span class="btn-icon">🎮</span>
-            <span><strong>2 NGƯỜI CÙNG MÁY</strong><small>Local 1 vs 1 trên bàn phím</small></span>
+            <span><strong>2 NGƯỜI CÙNG MÁY</strong><small>Chung bàn phím hoặc màn hình cảm ứng</small></span>
           </button>
           <button id="btn-mode-create-room" class="arcade-btn gold">
             <span class="btn-icon">🌐</span>
             <span><strong>TẠO PHÒNG LAN / ONLINE</strong><small>Mời đồng nghiệp qua mã phòng</small></span>
           </button>
           <div class="join-panel">
-            <input id="input-player-name" class="arcade-input" type="text" maxlength="18" placeholder="Tên của bạn (tuỳ chọn)" />
+            <input id="input-player-name" class="arcade-input" type="text" maxlength="18" aria-label="Tên của bạn" placeholder="Tên của bạn (tuỳ chọn)" />
             <div class="join-row">
-              <input id="input-room-code" class="arcade-input code-input" type="text" maxlength="4" placeholder="MÃ PHÒNG" />
+              <input id="input-room-code" class="arcade-input code-input" type="text" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" aria-label="Mã phòng" placeholder="MÃ PHÒNG" />
               <button id="btn-join-player" class="arcade-btn small-btn secondary">VÀO ĐÁNH</button>
               <button id="btn-join-spectator" class="arcade-btn small-btn tv-btn">📺 XEM TV</button>
             </div>
@@ -117,7 +120,7 @@
         <div id="pause-panel" class="match-over-panel hidden">
           <div class="match-over-title">TẠM DỪNG</div>
           <div class="match-over-actions">
-            <button id="btn-resume" class="arcade-btn primary">TIẾP TỤC (P)</button>
+            <button id="btn-resume" class="arcade-btn primary">TIẾP TỤC<span class="keyboard-tip"> (P)</span></button>
             <button id="btn-paused-menu" class="arcade-btn ghost-solid">MENU</button>
           </div>
         </div>
@@ -141,6 +144,7 @@
         </div>
       </div>
 
+      <div id="touch-controls"></div>
       <div id="match-footer" class="match-footer">
         <div id="controls-bar" class="controls-bar">
           <div class="ctrl-group p1-ctrl">
@@ -165,7 +169,7 @@
           </div>
         </div>
         <div class="toolbar-btns">
-          <button id="btn-pause" class="tool-btn hidden">Ⅱ Dừng (P)</button>
+          <button id="btn-pause" class="tool-btn hidden">Ⅱ Dừng<span class="keyboard-tip"> (P)</span></button>
           <button id="btn-toggle-bgm" class="tool-btn">🔊 Nhạc</button>
           <button id="btn-toggle-sfx" class="tool-btn">🔔 SFX</button>
           <button id="btn-toggle-crt" class="tool-btn">📺 CRT</button>
@@ -175,6 +179,6 @@
       </div>
     </section>
   </div>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/main.js?v=touch1"></script>
 </body>
 </html>

@@ -193,4 +193,44 @@ for (const fighter of FIGHTER_LIST) {
   assert.equal(m.phase, MatchPhase.FINISH_CUTSCENE);
 }
 
+console.log('9) Nút chiêu cảm ứng ở cả hai hướng, trừ Nộ đúng một lần khi giữ');
+for (const slot of ['p1', 'p2']) {
+  for (const index of [1, 2]) {
+    const m = duel('dat', 'hoang', 360);
+    const f = m.fighters[slot];
+    const key = `special${index}`;
+    const move = FIGHTER_LIST.find((fighter) => fighter.id === f.fighterId).moves[key];
+    const input = { [slot]: { [key]: true } };
+    f.rage = 100;
+    const events = m.step(input);
+    assert.equal(f.state, FighterState[`SPECIAL_${index}`]);
+    assert.equal(f.rage, 100 - move.rageCost);
+    assert.ok(events.some((e) => e.type === 'special_cast' && e.slot === slot && e.style === move.projectileStyle));
+    // Giữ tới khi hết thời gian hồi cũng không được tự tung chiêu lần nữa.
+    for (let i = 0; i < 60; i++) {
+      assert.ok(!m.step(input).some((e) => e.type === 'special_cast'));
+    }
+  }
+}
+
+console.log('10) Chiêu cảm ứng tuân thủ Nộ, trạng thái trên không và thời điểm nối đòn');
+{
+  const m = duel('dat', 'hoang', 360);
+  m.fighters.p1.rage = 0;
+  stepFrames(m, 1, { special1: true }, { up: true });
+  assert.equal(m.fighters.p1.state, FighterState.IDLE, 'Thiếu Nộ không được tự chuyển sang đấm');
+  stepFrames(m, 1, {}, { special2: true });
+  assert.equal(m.fighters.p2.state, FighterState.JUMP);
+  assert.equal(m.fighters.p2.command, null, 'Đang nhảy không được lưu lệnh tung chiêu');
+  assert.equal(m.projectiles.length, 0);
+
+  // Chạm và nhả ngay sau đòn đấm, chiêu chỉ ra khi đủ thời gian nối đòn.
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { punch: true });
+  stepFrames(m, 1, { special2: true });
+  assert.equal(m.fighters.p1.state, FighterState.PUNCH_1);
+  stepFrames(m, 4);
+  assert.equal(m.fighters.p1.state, FighterState.SPECIAL_2);
+}
+
 console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

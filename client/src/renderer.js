@@ -11,6 +11,10 @@ export class GameRenderer {
     this.loads = new Map();
     this.rig = new PixelRig();
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Cỡ chữ theo kích thước hiển thị của sàn đấu, không đọc layout ở mỗi khung hình.
+    new ResizeObserver(([entry]) => {
+      this.compact = entry.contentRect.width < 800;
+    }).observe(canvas);
   }
 
   async loadAssets(ids = []) {
@@ -88,7 +92,11 @@ export class GameRenderer {
     if (state.phase !== MatchPhase.MATCH_OVER && state.phase !== MatchPhase.FINISH_CUTSCENE) {
       for (const f of [p1, p2]) {
         if (f.quoteText) {
-          const quoteOffset = f.state === FighterState.CROUCH || f.state === FighterState.GUARD_LOW ? 215 : 285;
+          let quoteOffset = f.state === FighterState.CROUCH || f.state === FighterState.GUARD_LOW ? 215 : 285;
+          if (this.compact) {
+            quoteOffset += 16;
+            if (f === p2 && p1.quoteText && Math.abs(p1.x - p2.x) < 460) quoteOffset += 54;
+          }
           this.drawSpeechBubble(ctx, f.x, f.y - quoteOffset, f.quoteText);
         }
       }
@@ -199,7 +207,7 @@ export class GameRenderer {
     if (phase !== MatchPhase.MATCH_OVER && !f.quoteText && phase !== MatchPhase.FINISH_CUTSCENE && !isLying) {
       const tagY = f.state === FighterState.CROUCH || f.state === FighterState.GUARD_LOW ? 196 : 256;
       ctx.save();
-      ctx.font = '700 14px Silkscreen, monospace';
+      ctx.font = this.compact ? '700 26px Silkscreen, monospace' : '700 14px Silkscreen, monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = slotColor;
       ctx.strokeStyle = '#000';
@@ -501,10 +509,10 @@ export class GameRenderer {
 
   drawSpeechBubble(ctx, x, y, text) {
     ctx.save();
-    ctx.font = '700 15px Chakra Petch, sans-serif';
-    const maxW = 290;
+    ctx.font = this.compact ? '700 27px Chakra Petch, sans-serif' : '700 15px Chakra Petch, sans-serif';
+    const maxW = this.compact ? 450 : 290;
     const w = Math.min(maxW, Math.max(90, ctx.measureText(text).width + 24));
-    const h = 36;
+    const h = this.compact ? 46 : 36;
     const bx = Math.max(12, Math.min(STAGE_WIDTH - w - 12, x - w / 2));
     const by = Math.max(115, y);
     ctx.fillStyle = '#fffdf0';
@@ -547,19 +555,21 @@ export class GameRenderer {
     this.drawRageBar(ctx, 108, topY + 34, 300, 16, p1.rage, false, nowSec);
     this.drawRageBar(ctx, STAGE_WIDTH - 108 - 300, topY + 34, 300, 16, p2.rage, true, nowSec);
 
-    ctx.font = '700 18px Chakra Petch, sans-serif';
+    ctx.font = this.compact ? '700 29px Chakra Petch, sans-serif' : '700 18px Chakra Petch, sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    const nameY = topY + (this.compact ? 83 : 72);
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 4;
     ctx.textAlign = 'left';
     const p1Label = `${p1Cfg.name.toUpperCase()} · ${playerNames.p1 || 'P1'}`;
-    ctx.strokeText(p1Label, 110, topY + 72);
+    ctx.strokeText(p1Label, 110, nameY, barW);
     ctx.fillStyle = '#fff';
-    ctx.fillText(p1Label, 110, topY + 72);
+    ctx.fillText(p1Label, 110, nameY, barW);
 
     ctx.textAlign = 'right';
     const p2Label = `${playerNames.p2 || 'P2'} · ${p2Cfg.name.toUpperCase()}`;
-    ctx.strokeText(p2Label, STAGE_WIDTH - 110, topY + 72);
-    ctx.fillText(p2Label, STAGE_WIDTH - 110, topY + 72);
+    ctx.strokeText(p2Label, STAGE_WIDTH - 110, nameY, barW);
+    ctx.fillText(p2Label, STAGE_WIDTH - 110, nameY, barW);
 
     for (let i = 0; i < 2; i += 1) {
       ctx.fillStyle = i < p1.roundsWon ? '#facc15' : '#1e293b';
