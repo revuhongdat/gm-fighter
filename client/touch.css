@@ -181,7 +181,6 @@
 .pad-button[data-action="guard"] { --face: #0a757f; --rim: #5eead4; }
 .pad-button:has(small):not(.charged) { color: #adc0db; }
 .pad-button.charged { --face: #6536ae; --rim: #c4a6ff; }
-.pad-button[data-action="super"].charged { --face: #ffcb42; --rim: #fff3ac; color: #311f06; text-shadow: none; box-shadow: 0 0 14px #ffc12d80; }
 .pad-button.held { transform: translateY(3px); filter: brightness(1.35); box-shadow: inset 0 2px 6px #05091070; }
 .pad-tips {
   grid-area: tips;
@@ -251,8 +250,8 @@
   }
   .pad-info { font-size: clamp(12px, 1.7vw, 16px); gap: 5px; }
   .pad-actions { grid-template-columns: repeat(2, var(--key-size)); }
+  #touch-controls:not(.dual) .pad-button[data-action="guard"] { grid-column: 1 / -1; justify-self: center; }
   .pad-button[data-action="guard"] { order: 1; }
-  .pad-button[data-action="super"] { order: 2; }
   .pad-tips { flex-wrap: wrap; font-size: clamp(11px, 1.45vw, 14px); gap: 4px; }
   #screen-match.touch-ui:has(.dual) {
     --rail: clamp(132px, 22vw, 260px);

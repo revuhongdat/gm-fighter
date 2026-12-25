@@ -1,7 +1,6 @@
 import {
   DT,
   DASH_SPEED,
-  FINISH_HIM_THRESHOLD,
   FLOOR_Y,
   GRAVITY,
   JUMP_VEL,
@@ -15,7 +14,7 @@ import {
   FighterState,
   MatchPhase,
   emptyInput,
-} from './constants.js';
+} from './constants.js?v=rooms1';
 import { getFighterConfig } from './fighters.js';
 
 const INPUT_BUFFER_TICKS = 6;
@@ -33,7 +32,6 @@ function normalizeInput(raw = {}) {
   inp.up = Boolean(inp.up);
   inp.down = Boolean(inp.down);
   inp.guard = Boolean(inp.guard);
-  inp.super = Boolean(inp.super);
   return inp;
 }
 
@@ -110,12 +108,9 @@ export class FightingEngine {
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
     this.bannerText = `ROUND ${this.round}`;
-    this.finishAnnounced = false;
     this.replayRound = false;
-    this.bannerTimer = 0;
     this.projectiles = [];
     this.effects = [];
-    this.cutscene = null;
     this.nextId = 1;
     this.tick = 0;
 
@@ -198,12 +193,6 @@ export class FightingEngine {
       return events;
     }
 
-    if (this.phase === MatchPhase.FINISH_CUTSCENE) {
-      this.updateCutscene(events);
-      this.savePrevInputs(inputs);
-      return events;
-    }
-
     if (this.phase === MatchPhase.ROUND_OVER) {
       this.updateFighterPhysics(this.fighters.p1);
       this.updateFighterPhysics(this.fighters.p2);
@@ -246,9 +235,9 @@ export class FightingEngine {
     this.updateFacing(p1, p2);
     this.updateFacing(p2, p1);
 
-    this.updateFighter(p1, p2, inputs.p1, events);
+    this.updateFighter(p1, inputs.p1, events);
     if (this.phase === MatchPhase.FIGHT) {
-      this.updateFighter(p2, p1, inputs.p2, events);
+      this.updateFighter(p2, inputs.p2, events);
     }
 
     if (this.phase === MatchPhase.FIGHT) {
@@ -263,23 +252,6 @@ export class FightingEngine {
         this.applyHit(p2, p1, hit2.damage, hit2.knockback, hit2.hitstun, hit2.hitLevel, hit2.knockdown, events);
       }
       this.updateProjectiles(events);
-    }
-
-    if (
-      !this.finishAnnounced &&
-      this.phase === MatchPhase.FIGHT &&
-      (p1.hp <= FINISH_HIM_THRESHOLD || p2.hp <= FINISH_HIM_THRESHOLD)
-    ) {
-      this.finishAnnounced = true;
-      this.bannerText = 'FINISH HIM!';
-      this.bannerTimer = 1.4;
-      events.push({ type: 'finish_him_alert' });
-    }
-    if (this.bannerTimer > 0) {
-      this.bannerTimer = Math.max(0, this.bannerTimer - DT);
-      if (this.bannerTimer === 0 && this.phase === MatchPhase.FIGHT) {
-        this.bannerText = '';
-      }
     }
 
     if (this.phase === MatchPhase.FIGHT) {
@@ -340,9 +312,7 @@ export class FightingEngine {
     const special2 = (onGround && pressed('special2')) || (hasMotion && pressed('kick'));
 
     let key = null;
-    if (pressed('super')) {
-      key = 'super';
-    } else if (special1 && f.rage >= cfg.moves.special1.rageCost) {
+    if (special1 && f.rage >= cfg.moves.special1.rageCost) {
       key = 'special1';
     } else if (special2 && f.rage >= cfg.moves.special2.rageCost) {
       key = 'special2';
@@ -417,7 +387,7 @@ export class FightingEngine {
     );
   }
 
-  updateFighter(f, opp, input, events) {
+  updateFighter(f, input, events) {
     const cfg = getFighterConfig(f.fighterId);
     const command = f.command;
     const key = command?.key;
@@ -439,16 +409,6 @@ export class FightingEngine {
     // 1. Vật lý Ngã Sàn 4 giai đoạn
     if (f.state === FighterState.KNOCKDOWN) {
       this.updateKnockdown(f, events);
-      return;
-    }
-
-    // 2. Finish Him (100 Nộ)
-    if (
-      key === 'super' &&
-      f.rage >= MAX_RAGE &&
-      (this.canAct(f.state) || this.isAttackState(f.state))
-    ) {
-      this.triggerSuper(f, opp, events);
       return;
     }
 
@@ -1032,102 +992,6 @@ export class FightingEngine {
     }
   }
 
-  triggerSuper(attacker, defender, events) {
-    const cfg = getFighterConfig(attacker.fighterId);
-    const isFinishHim = defender.hp <= FINISH_HIM_THRESHOLD + 8;
-    attacker.rage = 0;
-    attacker.command = null;
-    defender.command = null;
-    attacker.state = FighterState.SUPER_START;
-    attacker.stateTime = 0;
-    attacker.stateDuration = 2.75;
-    attacker.vx = 0;
-    attacker.burstRemaining = 0;
-    defender.vx = 0;
-    defender.burstRemaining = 0;
-    this.projectiles = [];
-
-    this.phase = MatchPhase.FINISH_CUTSCENE;
-    this.phaseTimer = 2.75;
-    this.cutscene = {
-      attackerSlot: attacker.slot,
-      defenderSlot: defender.slot,
-      fighterId: attacker.fighterId,
-      style: cfg.moves.finishHim.cutsceneStyle,
-      title: cfg.moves.finishHim.name,
-      preQuote: cfg.moves.finishHim.preQuote,
-      impactLabel: cfg.moves.finishHim.impactLabel,
-      isFinishHim,
-      elapsed: 0,
-      duration: 2.75,
-      impactApplied: false,
-    };
-    this.bannerText = '';
-    this.setQuote(attacker, cfg.moves.finishHim.preQuote, 1.3);
-    events.push({
-      type: 'super_trigger',
-      slot: attacker.slot,
-      fighterId: attacker.fighterId,
-      style: cfg.moves.finishHim.cutsceneStyle,
-      isFinishHim,
-      sfx: cfg.moves.finishHim.sfx,
-    });
-  }
-
-  updateCutscene(events) {
-    const cs = this.cutscene;
-    if (!cs) {
-      this.phase = MatchPhase.FIGHT;
-      return;
-    }
-    cs.elapsed += DT;
-
-    if (!cs.impactApplied && cs.elapsed >= 1.35) {
-      cs.impactApplied = true;
-      const attacker = this.fighters[cs.attackerSlot];
-      const defender = this.fighters[cs.defenderSlot];
-      const cfg = getFighterConfig(attacker.fighterId);
-      const dmg = cs.isFinishHim ? defender.hp : cfg.stats.superDamage;
-      defender.hp = Math.max(0, defender.hp - dmg);
-      defender.hitFlash = 0.25;
-      defender.state = FighterState.KNOCKDOWN;
-      defender.kdStage = 'LAUNCH';
-      defender.vy = -560;
-      defender.vx = attacker.facing * 420;
-      defender.stateTime = 0;
-      this.shakeTimer = 0.55;
-      this.shakeIntensity = 18;
-      events.push({
-        type: 'super_impact',
-        slot: attacker.slot,
-        fighterId: attacker.fighterId,
-        style: cs.style,
-        damage: dmg,
-        isFinishHim: cs.isFinishHim,
-      });
-    }
-
-    if (cs.elapsed >= cs.duration) {
-      const attacker = this.fighters[cs.attackerSlot];
-      const defender = this.fighters[cs.defenderSlot];
-      this.cutscene = null;
-      if (defender.hp <= 0) {
-        this.finishRound(attacker.slot, cs.isFinishHim ? 'FINISH! K.O.!' : 'K.O.!', events);
-      } else {
-        this.phase = MatchPhase.FIGHT;
-        attacker.state = FighterState.IDLE;
-        attacker.stateTime = 0;
-        attacker.stateDuration = 0;
-        defender.state = FighterState.IDLE;
-        defender.kdStage = null;
-        defender.y = FLOOR_Y;
-        defender.vy = 0;
-        defender.stateTime = 0;
-        defender.stateDuration = 0;
-      }
-    }
-  }
-
   finishRound(winnerSlot, label, events) {
     this.phase = MatchPhase.ROUND_OVER;
     this.phaseTimer = 2.0;
@@ -1200,7 +1064,7 @@ export class FightingEngine {
       winnerSlot: this.winnerSlot,
       shakeTimer: Number(this.shakeTimer.toFixed(3)),
       shakeIntensity: this.shakeIntensity,
-      cutscene: this.cutscene ? { ...this.cutscene } : null,
+      cutscene: null,
       fighters: {
         p1: this.serializeFighter(this.fighters.p1),
         p2: this.serializeFighter(this.fighters.p2),
@@ -1279,10 +1143,6 @@ export function computeAIInput(engine, aiSlot = 'p2') {
 
   if (!engine.canAct(me.state)) {
     me.aiPlan = null;
-    if (me.rage >= MAX_RAGE && engine.isAttackState(me.state) && Math.random() < 0.08) {
-      input.super = true;
-      return input;
-    }
     if (me.state === FighterState.JUMP && absDist < 240 && me.stateTime > 0.1 && Math.random() < 0.18) {
       input[towardKey] = Math.random() < 0.55;
       input.kick = true;
@@ -1298,10 +1158,6 @@ export function computeAIInput(engine, aiSlot = 'p2') {
     return input;
   }
 
-  if (me.rage >= MAX_RAGE && Math.random() < 0.09) {
-    input.super = true;
-    return input;
-  }
 
   if (me.aiPlan && me.aiPlan.until > engine.tick) {
     for (const k of me.aiPlan.keys) input[k] = true;

@@ -1,11 +1,11 @@
-import { DT, MAX_RAGE, MatchPhase } from '/shared/constants.js';
+import { DT, MatchPhase } from '/shared/constants.js';
 import { blendFrames, NetworkFrames } from './motion.js';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=touch1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=rooms1';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js';
 import { SoundEngine } from './audio.js';
-import { NetworkClient } from './network.js';
-import { GameRenderer } from './renderer.js?v=touch1';
-import { TouchControls, touchLayout } from './touch.js';
+import { NetworkClient } from './network.js?v=rooms1';
+import { GameRenderer } from './renderer.js?v=rooms1';
+import { TouchControls, touchLayout } from './touch.js?v=rooms1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -57,7 +57,6 @@ function readP1Input() {
     punch: active('KeyJ') || active('KeyU'),
     kick: active('KeyK'),
     guard: active('KeyL'),
-    super: active('KeyI'),
   }, 0);
 }
 
@@ -70,7 +69,6 @@ function readP2Input() {
     punch: active('Digit1') || active('Numpad1') || active('Digit4') || active('Numpad4'),
     kick: active('Digit2') || active('Numpad2'),
     guard: active('Digit3') || active('Numpad3'),
-    super: active('Digit5') || active('Numpad5'),
   }, 1);
 }
 
@@ -285,7 +283,6 @@ function renderSlotCard(slot, fighterId) {
       <div class="move-item"><strong>↓ + Đấm / Đá</strong><span>Đấm thấp hoặc quét chân</span></div>
       <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong><span>${f.moves.special1.rageCost} Nộ</span></div>
       <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong><span>${f.moves.special2.rageCost} Nộ</span></div>
-      <div class="move-item"><strong>[Cuối] ${f.moves.finishHim.name}</strong><span>${MAX_RAGE} Nộ</span></div>
     `;
     return;
   }
@@ -294,14 +291,12 @@ function renderSlotCard(slot, fighterId) {
   const kKey = isP2Local ? '2' : 'K';
   const downKey = isP2Local ? '↓' : 'S';
   const upKey = isP2Local ? '↑' : 'W';
-  const supKey = isP2Local ? '5' : 'I';
 
   moves.innerHTML = `
     <div class="move-item"><strong>[${jKey} / ${kKey} / ${upKey}+${kKey}] Võ tay không</strong><span>Đấm 3 nhịp, Đá 2 nhịp, Nhảy phi cước & Đá xoay</span></div>
     <div class="move-item"><strong>[${downKey}+${jKey} / ${downKey}+${kKey}] Đánh dưới</strong><span>Đấm thấp & Quét trụ ngã sàn (phá đỡ đứng)</span></div>
     <div class="move-item"><strong>[↓→ + ${jKey}] Skill 1: ${f.moves.special1.name}</strong><span>Tổ hợp chưởng (hoặc ←→+${jKey}) · ${f.moves.special1.rageCost} Nộ</span></div>
     <div class="move-item"><strong>[↓→ + ${kKey}] Skill 2: ${f.moves.special2.name}</strong><span>Tổ hợp chưởng (hoặc ←→+${kKey}) · ${f.moves.special2.rageCost} Nộ</span></div>
-    <div class="move-item"><strong>[${supKey}] ${f.moves.finishHim.name}</strong><span>100 Nộ · Cameo: ${f.cameo.label}</span></div>
   `;
 }
 
@@ -519,7 +514,7 @@ document.getElementById('btn-mode-create-room').addEventListener('click', async 
 async function joinRoomByRole(role) {
   sound.unlock();
   const code = document.getElementById('input-room-code').value.trim().toUpperCase();
-  if (!code || code.length < 4) { showError('title-error', 'Nhập mã phòng gồm 4 ký tự!'); return; }
+  if (!/^[A-Z0-9]{4}$/.test(code)) { showError('title-error', 'Nhập mã phòng gồm 4 ký tự!'); return; }
   appState.myName = document.getElementById('input-player-name').value.trim() || 'Đồng nghiệp';
   try {
     await net.connect();
@@ -529,6 +524,38 @@ async function joinRoomByRole(role) {
   }
 }
 
+const roomBrowser = document.getElementById('room-browser');
+const roomInput = document.getElementById('input-room-code');
+const invitedRoom = new URLSearchParams(window.location.search).get('room')?.trim().toUpperCase();
+if (invitedRoom && /^[A-Z0-9]{4}$/.test(invitedRoom)) roomInput.value = invitedRoom;
+
+async function refreshRooms() {
+  const list = document.getElementById('room-list');
+  list.textContent = 'Đang tải…';
+  try {
+    const res = await fetch('/api/rooms', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Không tải được danh sách phòng');
+    const { codes } = await res.json();
+    list.textContent = codes.length ? '' : 'Chưa có phòng nào đang chờ.';
+    for (const code of codes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost-btn';
+      btn.textContent = code;
+      btn.setAttribute('aria-label', 'Vào phòng ' + code);
+      btn.addEventListener('click', () => {
+        roomInput.value = code;
+        joinRoomByRole('player');
+      });
+      list.appendChild(btn);
+    }
+  } catch {
+    list.textContent = 'Không tải được danh sách phòng.';
+  }
+}
+
+roomBrowser.addEventListener('toggle', () => { if (roomBrowser.open) refreshRooms(); });
+document.getElementById('btn-refresh-rooms').addEventListener('click', refreshRooms);
 document.getElementById('btn-join-player').addEventListener('click', () => joinRoomByRole('player'));
 document.getElementById('btn-join-spectator').addEventListener('click', () => joinRoomByRole('spectator'));
 
@@ -541,8 +568,18 @@ document.getElementById('btn-copy-lan').addEventListener('click', () => {
 });
 
 document.getElementById('btn-select-back').addEventListener('click', leaveToTitle);
-document.getElementById('btn-copy-room').addEventListener('click', () => {
-  if (appState.roomCode) navigator.clipboard?.writeText(appState.roomCode).catch(() => {});
+document.getElementById('btn-copy-room').addEventListener('click', async (event) => {
+  if (!appState.roomCode) return;
+  const url = new URL('/', location.origin);
+  url.searchParams.set('room', appState.roomCode);
+  const btn = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(url.href);
+    btn.textContent = 'ĐÃ COPY';
+    setTimeout(() => { btn.textContent = 'LINK MỜI'; }, 1500);
+  } catch {
+    window.prompt('Sao chép link mời vào phòng', url.href);
+  }
 });
 document.getElementById('chk-room-ai').addEventListener('change', (e) => {
   net.send({ type: 'toggle_ai_opponent', enabled: e.target.checked });

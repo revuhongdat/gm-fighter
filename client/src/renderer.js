@@ -1,4 +1,4 @@
-import { FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js';
+import { FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=rooms1';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js';
 import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js';
 import { PixelRig } from './pixel-rig.js';
@@ -552,8 +552,8 @@ export class GameRenderer {
 
     this.drawHealthBar(ctx, 108, topY, barW, barH, p1.hp, p1.delayedHp, false);
     this.drawHealthBar(ctx, STAGE_WIDTH - 108 - barW, topY, barW, barH, p2.hp, p2.delayedHp, true);
-    this.drawRageBar(ctx, 108, topY + 34, 300, 16, p1.rage, false, nowSec);
-    this.drawRageBar(ctx, STAGE_WIDTH - 108 - 300, topY + 34, 300, 16, p2.rage, true, nowSec);
+    this.drawRageBar(ctx, 108, topY + 34, 300, 16, p1.rage, false);
+    this.drawRageBar(ctx, STAGE_WIDTH - 108 - 300, topY + 34, 300, 16, p2.rage, true);
 
     ctx.font = this.compact ? '700 29px Chakra Petch, sans-serif' : '700 18px Chakra Petch, sans-serif';
     ctx.textBaseline = 'alphabetic';
@@ -599,27 +599,20 @@ export class GameRenderer {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(alignRight ? x + w - delayW : x, y, delayW, h);
     const grad = ctx.createLinearGradient(x, y, x, y + h);
-    if (hp <= 30) { grad.addColorStop(0, '#fb923c'); grad.addColorStop(1, '#ef4444'); }
+    if (hp <= MAX_HP * .3) { grad.addColorStop(0, '#fb923c'); grad.addColorStop(1, '#ef4444'); }
     else { grad.addColorStop(0, '#fde047'); grad.addColorStop(1, '#22c55e'); }
     ctx.fillStyle = grad;
     ctx.fillRect(alignRight ? x + w - hpW : x, y, hpW, h);
     ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
   }
 
-  drawRageBar(ctx, x, y, w, h, rage, alignRight, nowSec) {
+  drawRageBar(ctx, x, y, w, h, rage, alignRight) {
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     const fillW = Math.max(0, (rage / MAX_RAGE) * w);
-    const ready = rage >= MAX_RAGE;
-    ctx.fillStyle = ready ? (nowSec % 0.25 < 0.12 ? '#fef08a' : '#ff7849') : '#38bdf8';
+    ctx.fillStyle = '#38bdf8';
     ctx.fillRect(alignRight ? x + w - fillW : x, y, fillW, h);
-    ctx.strokeStyle = ready ? '#facc15' : '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
-    if (ready) {
-      ctx.font = '700 11px Silkscreen, monospace';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#111827';
-      ctx.fillText('FINISH READY!', x + w / 2, y + h / 2 + 1);
-    }
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
   }
 
   drawComboBadge(ctx, x, y, count, color, align) {

@@ -5,7 +5,7 @@ export const touchLayout = matchMedia('(any-pointer: coarse), (max-width: 900px)
 
 const actions = [
   ['punch', 'Đấm'], ['kick', 'Đá'], ['guard', 'Đỡ'],
-  ['special1', 'Chiêu 1'], ['special2', 'Chiêu 2'], ['super', 'Cuối'],
+  ['special1', 'Chiêu 1'], ['special2', 'Chiêu 2'],
 ];
 
 // Một ngón giữ cần, những ngón còn lại nhận nút độc lập cho đến lúc nhả.
@@ -39,7 +39,7 @@ export class TouchControls {
     const slots = mode === 'local' ? ['p1', 'p2'] : [mode === 'online' ? mySlot : 'p1'];
     for (const slot of slots) {
       const fighter = getFighterConfig(slot === 'p2' ? p2Pick : p1Pick);
-      const costs = { special1: fighter.moves.special1.rageCost, special2: fighter.moves.special2.rageCost, super: MAX_RAGE };
+      const costs = { special1: fighter.moves.special1.rageCost, special2: fighter.moves.special2.rageCost };
       const el = document.createElement('div');
       el.className = 'touch-pad';
       el.dataset.slot = slot;

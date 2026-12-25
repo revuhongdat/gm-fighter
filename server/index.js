@@ -37,6 +37,17 @@ function getLanUrls() {
   return urls;
 }
 
+// Chỉ công bố mã các phòng còn chỗ và đang đợi đối thủ.
+app.get('/api/rooms', (_req, res) => {
+  const codes = [];
+  for (const room of rooms.values()) {
+    if (room.inMatch || room.aiOpponent || !room.players.p1 || room.players.p2) continue;
+    codes.push(room.code);
+    if (codes.length >= 30) break;
+  }
+  res.set('Cache-Control', 'no-store').json({ codes });
+});
+
 app.get('/api/server-info', (_req, res) => {
   // Khi triển khai sau reverse proxy, khách dùng chính địa chỉ đã mở để mời người khác.
   res.json(production ? { lanUrls: [] } : { port: PORT, lanUrls: getLanUrls(), activeRooms: rooms.size });
@@ -209,7 +220,8 @@ wss.on('connection', (ws) => {
     if (msg.type === 'join_room') {
       const code = String(msg.code || '').trim().toUpperCase();
       const room = rooms.get(code);
-      if (!room) { sendJson(ws, { type: 'error', message: `Không tìm thấy phòng ${code}!` }); return; }
+      if (!room) { sendJson(ws, { type: 'error', message: `Không tìm thấy phòng ${code}. Chủ phòng cần giữ sảnh mở trên cùng địa chỉ game.` }); return; }
+      if (ws._gymoMeta?.code === code) return;
       detachClient(ws);
       if (msg.role === 'spectator') {
         room.spectators.add(ws);

@@ -149,3 +149,7 @@ kbd { display: inline-block; background: #1e293b; border: 1px solid #64748b; bor
   .select-layout { grid-template-columns: 1fr; overflow-y: auto; }
   .roster-center { grid-row: 1; }
 }
+
+#room-browser summary { padding-block: 9px; min-height: 44px; cursor: pointer; color: var(--cyan); font-weight: 700; }
+#room-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 145px; overflow-y: auto; color: var(--muted); font-size: 14px; }
+#room-list:not(:empty) { margin-bottom: 8px; }

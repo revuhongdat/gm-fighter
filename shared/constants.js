@@ -6,11 +6,10 @@ export const STAGE_LEFT = 90;
 export const STAGE_RIGHT = 1190;
 
 // Thông số luật thi đấu BO3
-export const MAX_HP = 100;
+export const MAX_HP = 150;
 export const MAX_RAGE = 100;
 export const ROUND_TIME = 99;
 export const ROUNDS_TO_WIN = 2;
-export const FINISH_HIM_THRESHOLD = 32;
 
 // Vòng lặp mô phỏng cố định 60Hz
 export const TICK_RATE = 60;
@@ -76,6 +75,5 @@ export function emptyInput() {
     special1: false, // Nút chiêu cảm ứng, tách khỏi U và các đòn thường
     special2: false,
     guard: false,
-    super: false,
   };
 }

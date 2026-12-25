@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=rooms1" />
   <link rel="stylesheet" href="/mobile-lobby.css" />
-  <link rel="stylesheet" href="/touch.css" />
+  <link rel="stylesheet" href="/touch.css?v=rooms1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -44,6 +44,11 @@
               <button id="btn-join-player" class="arcade-btn small-btn secondary">VÀO ĐÁNH</button>
               <button id="btn-join-spectator" class="arcade-btn small-btn tv-btn">📺 XEM TV</button>
             </div>
+            <details id="room-browser">
+              <summary>Phòng đang chờ</summary>
+              <div id="room-list" aria-live="polite"></div>
+              <button type="button" id="btn-refresh-rooms" class="ghost-btn">Tải lại danh sách</button>
+            </details>
           </div>
         </div>
 
@@ -67,7 +72,7 @@
             <span class="spec-pill">👁 <b id="lobby-spec-count">0</b> khán giả</span>
           </div>
         </div>
-        <button id="btn-copy-room" class="ghost-btn hidden">COPY MÃ</button>
+        <button id="btn-copy-room" class="ghost-btn hidden">LINK MỜI</button>
       </div>
 
       <div class="select-layout">
@@ -156,7 +161,6 @@
             <span><kbd>K</kbd> Đá</span>
             <span><kbd>↓→</kbd><kbd>J</kbd>/<kbd>K</kbd> <b>Skill 1/2</b></span>
             <span><kbd>L</kbd> Đỡ</span>
-            <span><kbd>I</kbd> <b>Finish</b></span>
           </div>
           <div id="p2-controls-group" class="ctrl-group p2-ctrl hidden">
             <span class="ctrl-tag">P2</span>
@@ -165,7 +169,6 @@
             <span><kbd>2</kbd> Đá</span>
             <span><kbd>↓→</kbd><kbd>1</kbd>/<kbd>2</kbd> <b>Skill 1/2</b></span>
             <span><kbd>3</kbd> Đỡ</span>
-            <span><kbd>5</kbd> <b>Finish</b></span>
           </div>
         </div>
         <div class="toolbar-btns">
@@ -179,6 +182,6 @@
       </div>
     </section>
   </div>
-  <script type="module" src="/src/main.js?v=touch1"></script>
+  <script type="module" src="/src/main.js?v=rooms1"></script>
 </body>
 </html>

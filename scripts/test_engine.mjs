@@ -167,7 +167,7 @@ console.log('7) Triều (TWS + Quăng Tạ parabol) & Hoàng (Bàn Phím + Ấm 
   assert.ok(mh.projectiles.some((p) => p.style === 'kettle_throw' && p.trajectory === 'lob'));
 }
 
-console.log('8) Kiểm tra đủ 12 nhân vật: tài nguyên ảnh tồn tại (>500B), Skill 1, Skill 2 & Finish Him');
+console.log('8) Kiểm tra đủ 12 nhân vật: tài nguyên ảnh tồn tại (>500B), Skill 1, Skill 2 và vô hiệu hóa chiêu kết liễu');
 assert.equal(FIGHTER_LIST.length, 12);
 for (const fighter of FIGHTER_LIST) {
   for (const [name, url] of Object.entries(fighter.assets)) {
@@ -190,7 +190,8 @@ for (const fighter of FIGHTER_LIST) {
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { super: true });
-  assert.equal(m.phase, MatchPhase.FINISH_CUTSCENE);
+  assert.equal(m.phase, MatchPhase.FIGHT);
+  assert.equal(m.fighters.p1.rage, 100);
 }
 
 console.log('9) Nút chiêu cảm ứng ở cả hai hướng, trừ Nộ đúng một lần khi giữ');
