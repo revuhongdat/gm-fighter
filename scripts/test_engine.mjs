@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
+import { FightingEngine } from '../shared/engine.js';
+import { FIGHTER_LIST } from '../shared/fighters.js';
+
+const CLIENT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
+
+function stepFrames(engine, frames, p1Input = {}, p2Input = {}) {
+  const all = [];
+  for (let i = 0; i < frames; i += 1) {
+    const evs = engine.step({
+      p1: { ...emptyInput(), ...p1Input },
+      p2: { ...emptyInput(), ...p2Input },
+    });
+    if (evs.length) all.push(...evs);
+  }
+  return all;
+}
+
+function duel(p1Id = 'dat', p2Id = 'hoang', distance = 115) {
+  const m = new FightingEngine(p1Id, p2Id);
+  stepFrames(m, 130);
+  m.fighters.p1.x = 500;
+  m.fighters.p2.x = 500 + distance;
+  return m;
+}
+
+console.log('1) Bấm J, K, U đơn lẻ CHỈ ra đấm tay / đá chân võ thuật, KHÔNG bắn chưởng');
+{
+  const m = duel('dat', 'hoang', 360);
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { punch: true });
+  assert.equal(m.fighters.p1.state, FighterState.PUNCH_1);
+  assert.equal(m.projectiles.length, 0);
+  stepFrames(m, 25);
+  stepFrames(m, 1, { kick: true });
+  assert.equal(m.fighters.p1.state, FighterState.KICK_1);
+  assert.equal(m.projectiles.length, 0);
+  stepFrames(m, 35);
+  stepFrames(m, 1, { special: true }); // U đơn lẻ không có combo direction!
+  assert.equal(m.fighters.p1.state, FighterState.PUNCH_1);
+  assert.equal(m.projectiles.length, 0);
+}
+
+console.log('2) Đấm nối 3 nhịp (PUNCH_1 -> PUNCH_2 -> PUNCH_3 móc ngã sàn)');
+{
+  const m = duel('dat', 'hoang', 110);
+  const swings = [];
+  for (let i = 0; i < 85; i += 1) {
+    const evs = m.step({ p1: { punch: i === 0 || i === 10 || i === 28 } });
+    for (const e of evs) if (e.type === 'melee_swing') swings.push(e.state);
+  }
+  assert.deepEqual(swings, [FighterState.PUNCH_1, FighterState.PUNCH_2, FighterState.PUNCH_3]);
+  assert.equal(m.fighters.p2.state, FighterState.KNOCKDOWN, 'Đấm móc nhịp 3 phải hất ngã đối thủ');
+}
+
+console.log('3) Đánh dưới S+J/S+K phá Đỡ đứng, bị chặn bởi Ngồi đỡ & quật ngã 4 pha');
+{
+  // S+K phá Đỡ đứng (GUARD_HIGH)
+  const m = duel('trieu', 'hoang', 120);
+  const hp0 = m.fighters.p2.hp;
+  const evs = stepFrames(m, 22, { down: true, kick: true }, { guard: true });
+  assert.ok(evs.some((e) => e.type === 'hit' && e.guardBroken === 'LOW'), 'S+K phải phá Đỡ đứng');
+  assert.ok(m.fighters.p2.hp < hp0);
+  assert.equal(m.fighters.p2.state, FighterState.KNOCKDOWN);
+  assert.equal(m.fighters.p2.kdStage, 'LAUNCH');
+
+  // Kiểm tra đủ 4 pha LAUNCH -> BOUNCE -> LIE -> WAKEUP -> IDLE
+  const seen = new Set(['LAUNCH']);
+  for (let i = 0; i < 160; i += 1) {
+    stepFrames(m, 1);
+    if (m.fighters.p2.kdStage) seen.add(m.fighters.p2.kdStage);
+    if (m.fighters.p2.state === FighterState.IDLE && seen.has('WAKEUP')) break;
+  }
+  assert.deepEqual([...seen], ['LAUNCH', 'BOUNCE', 'LIE', 'WAKEUP']);
+  assert.equal(m.fighters.p2.state, FighterState.IDLE);
+
+  // S+K bị chặn bởi Ngồi đỡ (GUARD_LOW)
+  const m2 = duel('trieu', 'hoang', 120);
+  const blocked = stepFrames(m2, 22, { down: true, kick: true }, { guard: true, down: true });
+  assert.ok(blocked.some((e) => e.type === 'block'));
+}
+
+console.log('4) Nhảy phi cước (W+K) & Đá xoay trên không (W+Tới+K) phá Ngồi đỡ (OVERHEAD)');
+{
+  const m = duel('hoang', 'dat', 125);
+  stepFrames(m, 1, { up: true });
+  stepFrames(m, 8);
+  stepFrames(m, 1, { kick: true }, { guard: true, down: true });
+  assert.equal(m.fighters.p1.state, FighterState.AIR_KICK);
+  const evs = stepFrames(m, 18, {}, { guard: true, down: true });
+  assert.ok(evs.some((e) => e.type === 'hit' && e.guardBroken === 'OVERHEAD'), 'Nhảy phi cước phải phá Ngồi đỡ');
+
+  const m2 = duel('hoang', 'dat', 135);
+  stepFrames(m2, 1, { up: true, right: true });
+  stepFrames(m2, 8);
+  stepFrames(m2, 1, { right: true, kick: true }, { guard: true, down: true });
+  assert.equal(m2.fighters.p1.state, FighterState.AIR_ROUNDHOUSE);
+  const evs2 = stepFrames(m2, 20, {}, { guard: true, down: true });
+  assert.ok(evs2.some((e) => e.type === 'hit' && e.guardBroken === 'OVERHEAD'));
+}
+
+console.log('5) Ngồi (S) cúi né được đạn linear tầm cao');
+{
+  const m = duel('trieu', 'dat', 450);
+  m.fighters.p1.rage = 60;
+  stepFrames(m, 1, { down: true }, { down: true });
+  stepFrames(m, 1, { down: true, right: true }, { down: true });
+  stepFrames(m, 1, { right: true, punch: true }, { down: true });
+  assert.ok(m.projectiles.some((p) => p.style === 'tws_earbuds'));
+  const hp0 = m.fighters.p2.hp;
+  stepFrames(m, 70, {}, { down: true });
+  assert.equal(m.fighters.p2.hp, hp0, 'Ngồi xuống phải cúi né được đạn ngang tầm cao');
+}
+
+console.log('6) Đạt: ↓→+J Phi Chuột Dây (kéo đối thủ lại gần) & ↓→+K Ngón Tay Thối (đánh ngã)');
+{
+  const m = duel('dat', 'hoang', 320);
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { down: true });
+  stepFrames(m, 1, { down: true, right: true });
+  stepFrames(m, 1, { right: true, punch: true });
+  assert.equal(m.fighters.p1.state, FighterState.SPECIAL_1);
+  assert.ok(m.projectiles.some((p) => p.style === 'wired_mouse' && p.trajectory === 'whip'));
+  const xBefore = m.fighters.p2.x;
+  stepFrames(m, 35);
+  assert.ok(m.fighters.p2.x < xBefore - 10, `Chuột dây phải kéo Hoàng lại gần Đạt (${xBefore} -> ${m.fighters.p2.x})`);
+
+  // Skill 2: Ngón Tay Thối (←→+K)
+  m.fighters.p1.x = 500;
+  m.fighters.p2.x = 640;
+  m.fighters.p1.state = FighterState.IDLE;
+  m.fighters.p2.state = FighterState.IDLE;
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { left: true });
+  stepFrames(m, 1, { right: true, kick: true });
+  assert.equal(m.fighters.p1.state, FighterState.SPECIAL_2);
+  assert.ok(m.projectiles.some((p) => p.style === 'middle_finger' && p.trajectory === 'blast'));
+  stepFrames(m, 8);
+  assert.equal(m.fighters.p2.state, FighterState.KNOCKDOWN);
+}
+
+console.log('7) Triều (TWS + Quăng Tạ parabol) & Hoàng (Bàn Phím + Ấm Nước parabol)');
+{
+  const mt = duel('trieu', 'hoang', 380);
+  mt.fighters.p1.rage = 100;
+  stepFrames(mt, 1, { down: true });
+  stepFrames(mt, 1, { right: true, kick: true });
+  assert.ok(mt.projectiles.some((p) => p.style === 'dumbbell_lob' && p.trajectory === 'lob'));
+  const y0 = mt.projectiles[0].y;
+  stepFrames(mt, 5);
+  assert.ok(mt.projectiles[0].y < y0, 'Quả tạ phải bay vòng cung lên trên trước khi rơi');
+
+  const mh = duel('hoang', 'dat', 380);
+  mh.fighters.p1.rage = 100;
+  stepFrames(mh, 1, { down: true });
+  stepFrames(mh, 1, { right: true, punch: true });
+  assert.ok(mh.projectiles.some((p) => p.style === 'keyboard_throw'));
+  stepFrames(mh, 40);
+  mh.fighters.p1.state = FighterState.IDLE;
+  mh.fighters.p1.rage = 100;
+  stepFrames(mh, 1, { down: true });
+  stepFrames(mh, 1, { right: true, kick: true });
+  assert.ok(mh.projectiles.some((p) => p.style === 'kettle_throw' && p.trajectory === 'lob'));
+}
+
+console.log('8) Kiểm tra đủ 12 nhân vật: tài nguyên ảnh tồn tại (>500B), Skill 1, Skill 2 & Finish Him');
+assert.equal(FIGHTER_LIST.length, 12);
+for (const fighter of FIGHTER_LIST) {
+  for (const [name, url] of Object.entries(fighter.assets)) {
+    const filePath = path.join(CLIENT_DIR, url.replace(/^\//, ''));
+    assert.ok(fs.existsSync(filePath), `Thiếu file ${name} của ${fighter.id}: ${filePath}`);
+    assert.ok(fs.statSync(filePath).size > 500, `File ${name} của ${fighter.id} quá nhỏ`);
+  }
+  const m = duel(fighter.id, fighter.id === 'gam' ? 'thanh' : 'gam', 320);
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { down: true });
+  stepFrames(m, 1, { right: true, punch: true });
+  assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special1.projectileStyle), `${fighter.id} skill 1 lỗi`);
+  stepFrames(m, 45);
+  m.fighters.p1.state = FighterState.IDLE;
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { down: true });
+  stepFrames(m, 1, { right: true, kick: true });
+  assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special2.projectileStyle), `${fighter.id} skill 2 lỗi`);
+  stepFrames(m, 45);
+  m.fighters.p1.state = FighterState.IDLE;
+  m.fighters.p1.rage = 100;
+  stepFrames(m, 1, { super: true });
+  assert.equal(m.phase, MatchPhase.FINISH_CUTSCENE);
+}
+
+console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

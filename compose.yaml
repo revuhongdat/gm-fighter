@@ -1,0 +1,10 @@
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${GYMO_PORT:-3100}:3000"

@@ -1,0 +1,14 @@
+{
+  "name": "gymo-fighter",
+  "version": "2.0.0",
+  "description": "GYMO Fighter - 32-bit Pixel Art Office Fighting Game with Martial Arts, Combo Specials & Spectator TV Mode",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node scripts/test_engine.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

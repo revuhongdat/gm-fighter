@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GYMO FIGHTER — Arcade Office Brawl</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <section id="screen-title" class="screen active">
+      <div class="title-bg"></div>
+      <div class="title-card">
+        <div class="title-eyebrow">★ 32-BIT MARTIAL OFFICE EDITION ★</div>
+        <h1 class="arcade-logo">
+          <span class="logo-gymo">GYMO</span>
+          <span class="logo-fighter">FIGHTER</span>
+        </h1>
+        <p class="title-subtitle">Đấu trường nội bộ — Đấm đá, Nhảy phi cước & Combo chưởng</p>
+
+        <div class="mode-grid">
+          <button id="btn-mode-ai" class="arcade-btn primary">
+            <span class="btn-icon">🤖</span>
+            <span><strong>ĐẤU VỚI AI</strong><small>Luyện tập 1P vs CPU (12 tướng)</small></span>
+          </button>
+          <button id="btn-mode-local" class="arcade-btn secondary">
+            <span class="btn-icon">🎮</span>
+            <span><strong>2 NGƯỜI CÙNG MÁY</strong><small>Local 1 vs 1 trên bàn phím</small></span>
+          </button>
+          <button id="btn-mode-create-room" class="arcade-btn gold">
+            <span class="btn-icon">🌐</span>
+            <span><strong>TẠO PHÒNG LAN / ONLINE</strong><small>Mời đồng nghiệp qua mã phòng</small></span>
+          </button>
+          <div class="join-panel">
+            <input id="input-player-name" class="arcade-input" type="text" maxlength="18" placeholder="Tên của bạn (tuỳ chọn)" />
+            <div class="join-row">
+              <input id="input-room-code" class="arcade-input code-input" type="text" maxlength="4" placeholder="MÃ PHÒNG" />
+              <button id="btn-join-player" class="arcade-btn small-btn secondary">VÀO ĐÁNH</button>
+              <button id="btn-join-spectator" class="arcade-btn small-btn tv-btn">📺 XEM TV</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="lan-banner" class="lan-banner">
+          <span>Link mời</span>
+          <code id="lan-url-text">Đang lấy địa chỉ mạng...</code>
+          <button id="btn-copy-lan" class="copy-btn">COPY</button>
+        </div>
+        <div id="title-error" class="error-toast hidden"></div>
+      </div>
+    </section>
+
+    <section id="screen-select" class="screen">
+      <div class="select-header">
+        <button id="btn-select-back" class="ghost-btn">← MENU</button>
+        <div class="select-title-wrap">
+          <h2 class="arcade-heading">CHỌN CHIẾN BINH</h2>
+          <div id="lobby-room-badge" class="room-badge hidden">
+            <span>PHÒNG:</span>
+            <strong id="lobby-room-code">----</strong>
+            <span class="spec-pill">👁 <b id="lobby-spec-count">0</b> khán giả</span>
+          </div>
+        </div>
+        <button id="btn-copy-room" class="ghost-btn hidden">COPY MÃ</button>
+      </div>
+
+      <div class="select-layout">
+        <aside class="slot-card p1-card">
+          <div class="slot-label">PLAYER 1 <span id="p1-name-label" class="slot-sub"></span></div>
+          <div id="p1-selected-preview" class="slot-preview"></div>
+          <div id="p1-move-list" class="move-list"></div>
+          <div id="p1-status-badge" class="status-pill hidden"></div>
+        </aside>
+
+        <div class="roster-center">
+          <div id="roster-grid" class="roster-grid"></div>
+          <div class="cpu-chooser hidden" id="cpu-chooser">
+            <button class="ghost-btn" data-cpu-step="-1" aria-label="Đối thủ trước">‹</button>
+            <span>CPU <b id="cpu-name">Hoàng</b></span>
+            <button class="ghost-btn" data-cpu-step="1" aria-label="Đối thủ sau">›</button>
+          </div>
+          <div id="select-hint" class="select-hint"></div>
+          <div class="select-actions">
+            <label id="ai-room-toggle-wrap" class="ai-toggle hidden">
+              <input id="chk-room-ai" type="checkbox" />
+              <span>Đấu với CPU trong phòng (để TV xem)</span>
+            </label>
+            <button id="btn-ready" class="arcade-btn gold hidden">SẴN SÀNG</button>
+            <button id="btn-start-match" class="arcade-btn primary">BẮT ĐẦU TRẬN ĐẤU ⚔</button>
+          </div>
+          <div id="select-error" class="error-toast hidden"></div>
+        </div>
+
+        <aside class="slot-card p2-card">
+          <div class="slot-label">PLAYER 2 <span id="p2-name-label" class="slot-sub"></span></div>
+          <div id="p2-selected-preview" class="slot-preview"></div>
+          <div id="p2-move-list" class="move-list"></div>
+          <div id="p2-status-badge" class="status-pill hidden"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="screen-match" class="screen">
+      <div id="stage-frame" class="stage-frame">
+        <div id="tv-live-badge" class="tv-live-badge hidden">
+          <span class="live-dot"></span><span>LIVE TV</span>
+          <span id="tv-room-code"></span>
+          <span class="tv-spec">👁 <b id="tv-spec-count">0</b></span>
+        </div>
+
+        <canvas id="game-canvas" width="1280" height="720"></canvas>
+        <div id="crt-overlay" class="crt-overlay hidden"></div>
+
+        <div id="pause-panel" class="match-over-panel hidden">
+          <div class="match-over-title">TẠM DỪNG</div>
+          <div class="match-over-actions">
+            <button id="btn-resume" class="arcade-btn primary">TIẾP TỤC (P)</button>
+            <button id="btn-paused-menu" class="arcade-btn ghost-solid">MENU</button>
+          </div>
+        </div>
+
+        <div id="match-over-panel" class="match-over-panel hidden">
+          <div id="match-over-title" class="match-over-title">VICTORY!</div>
+          <div id="match-over-quote" class="match-over-quote"></div>
+          <div class="match-over-actions">
+            <button id="btn-rematch" class="arcade-btn primary">ĐẤU LẠI</button>
+            <button id="btn-back-lobby" class="arcade-btn secondary">CHỌN TƯỚNG</button>
+            <button id="btn-match-menu" class="arcade-btn small-btn ghost-solid">MENU</button>
+          </div>
+        </div>
+
+        <div id="disconnect-panel" class="match-over-panel hidden">
+          <div class="match-over-title">ĐỐI THỦ ĐÃ RỜI PHÒNG</div>
+          <div class="match-over-actions">
+            <button id="btn-disconnect-lobby" class="arcade-btn secondary">VỀ PHÒNG CHỜ</button>
+            <button id="btn-disconnect-menu" class="arcade-btn small-btn ghost-solid">MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="match-footer" class="match-footer">
+        <div id="controls-bar" class="controls-bar">
+          <div class="ctrl-group p1-ctrl">
+            <span class="ctrl-tag">P1</span>
+            <span><kbd>A</kbd><kbd>D</kbd> Đi</span>
+            <span><kbd>W</kbd>+<kbd>K</kbd> Phi cước</span>
+            <span><kbd>S</kbd>+<kbd>J</kbd>/<kbd>K</kbd> Đánh dưới</span>
+            <span><kbd>J</kbd> Đấm</span>
+            <span><kbd>K</kbd> Đá</span>
+            <span><kbd>↓→</kbd><kbd>J</kbd>/<kbd>K</kbd> <b>Skill 1/2</b></span>
+            <span><kbd>L</kbd> Đỡ</span>
+            <span><kbd>I</kbd> <b>Finish</b></span>
+          </div>
+          <div id="p2-controls-group" class="ctrl-group p2-ctrl hidden">
+            <span class="ctrl-tag">P2</span>
+            <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span>
+            <span><kbd>1</kbd> Đấm</span>
+            <span><kbd>2</kbd> Đá</span>
+            <span><kbd>↓→</kbd><kbd>1</kbd>/<kbd>2</kbd> <b>Skill 1/2</b></span>
+            <span><kbd>3</kbd> Đỡ</span>
+            <span><kbd>5</kbd> <b>Finish</b></span>
+          </div>
+        </div>
+        <div class="toolbar-btns">
+          <button id="btn-pause" class="tool-btn hidden">Ⅱ Dừng (P)</button>
+          <button id="btn-toggle-bgm" class="tool-btn">🔊 Nhạc</button>
+          <button id="btn-toggle-sfx" class="tool-btn">🔔 SFX</button>
+          <button id="btn-toggle-crt" class="tool-btn">📺 CRT</button>
+          <button id="btn-fullscreen" class="tool-btn">⛶ Full</button>
+          <button id="btn-leave-match" class="tool-btn danger">Thoát</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,581 @@
+import { DT, MatchPhase } from '/shared/constants.js';
+import { blendFrames, NetworkFrames } from './motion.js';
+import { FightingEngine, computeAIInput } from '/shared/engine.js';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js';
+import { SoundEngine } from './audio.js';
+import { NetworkClient } from './network.js';
+import { GameRenderer } from './renderer.js';
+
+const sound = new SoundEngine();
+const canvas = document.getElementById('game-canvas');
+const renderer = new GameRenderer(canvas);
+
+const appState = {
+  mode: 'ai',
+  roomCode: null,
+  mySlot: null,
+  myName: '',
+  p1Pick: 'dat',
+  p2Pick: 'hoang',
+  pickTurn: 'p1',
+  ready: false,
+  aiInRoom: false,
+  spectatorCount: 0,
+  roomPlayers: { p1: null, p2: null },
+  localEngine: null,
+  netFrames: new NetworkFrames(),
+  netNames: { p1: 'P1', p2: 'P2' },
+  rafId: null,
+  lastTime: 0,
+  accumulator: 0,
+  lastSentInputJson: '',
+  paused: false,
+  showedResult: false,
+  cpuChosen: false,
+};
+
+const pressedKeys = new Set();
+const tappedKeys = new Set();
+const active = (code) => pressedKeys.has(code) || tappedKeys.has(code);
+
+function readP1Input() {
+  return {
+    left: active('KeyA'),
+    right: active('KeyD'),
+    up: active('KeyW'),
+    down: active('KeyS'),
+    punch: active('KeyJ') || active('KeyU'),
+    kick: active('KeyK'),
+    guard: active('KeyL'),
+    super: active('KeyI'),
+  };
+}
+
+function readP2Input() {
+  return {
+    left: active('ArrowLeft'),
+    right: active('ArrowRight'),
+    up: active('ArrowUp'),
+    down: active('ArrowDown'),
+    punch: active('Digit1') || active('Numpad1') || active('Digit4') || active('Numpad4'),
+    kick: active('Digit2') || active('Numpad2'),
+    guard: active('Digit3') || active('Numpad3'),
+    super: active('Digit5') || active('Numpad5'),
+  };
+}
+
+function readSinglePlayerInput() {
+  const p1 = readP1Input();
+  return {
+    ...p1,
+    left: p1.left || active('ArrowLeft'),
+    right: p1.right || active('ArrowRight'),
+    up: p1.up || active('ArrowUp'),
+    down: p1.down || active('ArrowDown'),
+  };
+}
+
+const screens = {
+  title: document.getElementById('screen-title'),
+  select: document.getElementById('screen-select'),
+  match: document.getElementById('screen-match'),
+};
+
+function showScreen(name) {
+  Object.entries(screens).forEach(([key, el]) => el.classList.toggle('active', key === name));
+}
+
+function showError(targetId, message) {
+  const el = document.getElementById(targetId);
+  el.textContent = message;
+  el.classList.remove('hidden');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.add('hidden'), 3500);
+}
+
+const net = new NetworkClient((msg) => {
+  if (msg.type === 'error') {
+    showError(screens.title.classList.contains('active') ? 'title-error' : 'select-error', msg.message);
+    return;
+  }
+  if (msg.type === 'joined') {
+    appState.roomCode = msg.code;
+    appState.mySlot = msg.slot;
+    appState.ready = false;
+    appState.mode = msg.role === 'spectator' ? 'spectator' : 'online';
+    if (msg.autoSpectator) showError('select-error', 'Phòng đã đủ 2 người đánh — bạn đang xem ở chế độ TV!');
+    if (appState.mode === 'spectator') enterMatchScreen(true);
+    else { showScreen('select'); renderSelectScreen(); }
+    return;
+  }
+  if (msg.type === 'room_update') {
+    if (msg.code !== appState.roomCode) return;
+    appState.spectatorCount = msg.spectatorCount || 0;
+    appState.aiInRoom = Boolean(msg.aiOpponent);
+    appState.roomPlayers = msg.players;
+    appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
+    if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
+    if (msg.players.p2) appState.p2Pick = msg.players.p2.fighterId;
+    updateRoomBadges();
+    if (!msg.inMatch && screens.match.classList.contains('active') &&
+        document.getElementById('disconnect-panel').classList.contains('hidden')) {
+      if (appState.mode === 'online') { stopRenderLoop(); showScreen('select'); }
+      else {
+        appState.netFrames = new NetworkFrames(3);
+        document.getElementById('match-over-panel').classList.add('hidden');
+      }
+    }
+    if (screens.select.classList.contains('active')) renderSelectScreen();
+    return;
+  }
+  if (msg.type === 'match_started') {
+    appState.netNames = { p1: msg.p1Name || 'P1', p2: msg.p2Name || 'P2' };
+    appState.spectatorCount = msg.spectatorCount || 0;
+    appState.netFrames = new NetworkFrames(appState.mode === 'spectator' ? 3 : 1.5);
+    renderer.loadAssets([msg.p1FighterId, msg.p2FighterId]);
+    document.getElementById('match-over-panel').classList.add('hidden');
+    document.getElementById('disconnect-panel').classList.add('hidden');
+    enterMatchScreen(appState.mode === 'spectator');
+    return;
+  }
+  if (msg.type === 'game_state') {
+    if (!appState.roomCode || !screens.match.classList.contains('active')) return;
+    appState.netFrames.push(msg.state, performance.now());
+    if (msg.spectatorCount != null && msg.spectatorCount !== appState.spectatorCount) {
+      appState.spectatorCount = msg.spectatorCount;
+      updateRoomBadges();
+    }
+    for (const ev of msg.events || []) sound.handleEvent(ev);
+    return;
+  }
+  if (msg.type === 'opponent_left') {
+    document.getElementById('disconnect-panel').classList.remove('hidden');
+  }
+});
+
+function updateRoomBadges() {
+  const lobbyBadge = document.getElementById('lobby-room-badge');
+  const tvBadge = document.getElementById('tv-live-badge');
+  const showRoom = Boolean(appState.roomCode);
+  lobbyBadge.classList.toggle('hidden', !showRoom);
+  document.getElementById('btn-copy-room').classList.toggle('hidden', !showRoom);
+  if (showRoom) {
+    document.getElementById('lobby-room-code').textContent = appState.roomCode;
+    document.getElementById('lobby-spec-count').textContent = appState.spectatorCount;
+    document.getElementById('tv-room-code').textContent = `PHÒNG ${appState.roomCode}`;
+    document.getElementById('tv-spec-count').textContent = appState.spectatorCount;
+  }
+  tvBadge.classList.toggle('hidden', !(appState.mode === 'spectator' || (appState.mode === 'online' && screens.match.classList.contains('active'))));
+}
+
+function renderSelectScreen() {
+  const grid = document.getElementById('roster-grid');
+  grid.innerHTML = '';
+
+  FIGHTER_LIST.forEach((f) => {
+    const isP1 = appState.p1Pick === f.id;
+    const isP2 = appState.p2Pick === f.id;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.dataset.fighter = f.id;
+    card.className = 'roster-card';
+    if (isP1 && isP2) card.classList.add('picked-both');
+    else if (isP1) card.classList.add('picked-p1');
+    else if (isP2) card.classList.add('picked-p2');
+
+    card.innerHTML = `
+      <div class="pick-badges">
+        <span>${isP1 ? '<span class="pick-badge p1">P1</span>' : ''}</span>
+        <span>${isP2 ? '<span class="pick-badge p2">P2</span>' : ''}</span>
+      </div>
+      <img src="${f.assets.portrait}" alt="${f.name}" />
+      <div class="roster-info">
+        <strong>${f.name}</strong>
+        <small>${f.role}</small>
+      </div>
+    `;
+
+    card.addEventListener('click', () => {
+      sound.unlock();
+      sound.officeClick();
+      if (appState.mode === 'online') {
+        net.send({ type: 'select_fighter', fighterId: f.id });
+      } else if (appState.mode === 'ai') {
+        appState.p1Pick = f.id;
+        if (!appState.cpuChosen && appState.p2Pick === f.id) {
+          const next = (FIGHTER_LIST.indexOf(f) + 1) % FIGHTER_LIST.length;
+          appState.p2Pick = FIGHTER_LIST[next].id;
+        }
+      } else {
+        if (appState.pickTurn === 'p1') { appState.p1Pick = f.id; appState.pickTurn = 'p2'; }
+        else { appState.p2Pick = f.id; appState.pickTurn = 'p1'; }
+      }
+      renderSelectScreen();
+    });
+    grid.appendChild(card);
+  });
+
+  renderSlotCard('p1', appState.p1Pick);
+  renderSlotCard('p2', appState.p2Pick);
+
+  const isOnline = appState.mode === 'online';
+  const chooseCPU = appState.mode === 'ai' || (isOnline && appState.mySlot === 'p1' && appState.aiInRoom);
+  document.getElementById('cpu-chooser').classList.toggle('hidden', !chooseCPU);
+  document.getElementById('cpu-name').textContent = getFighterConfig(appState.p2Pick).name;
+  const hint = document.getElementById('select-hint');
+  document.getElementById('btn-ready').classList.toggle('hidden', !isOnline);
+  document.getElementById('ai-room-toggle-wrap').classList.toggle('hidden', !(isOnline && appState.mySlot === 'p1'));
+  document.getElementById('chk-room-ai').checked = appState.aiInRoom;
+
+  const btnStart = document.getElementById('btn-start-match');
+  if (isOnline) {
+    hint.innerHTML = `Bạn ở vị trí <b>${appState.mySlot?.toUpperCase() || 'KHÁN GIẢ'}</b> — mã phòng <b>${appState.roomCode}</b>`;
+    document.getElementById('btn-ready').textContent = appState.ready ? 'HUỶ SẴN SÀNG' : 'SẴN SÀNG ✔';
+    btnStart.classList.toggle('hidden', appState.mySlot !== 'p1');
+  } else if (appState.mode === 'ai') {
+    hint.innerHTML = 'Chọn tướng của bạn · dùng <b>‹ ›</b> để đổi đối thủ CPU';
+    btnStart.classList.remove('hidden');
+  } else {
+    hint.innerHTML = `Local 1v1 — lượt chọn tiếp theo: <b>${appState.pickTurn.toUpperCase()}</b>`;
+    btnStart.classList.remove('hidden');
+  }
+  updateRoomBadges();
+}
+
+function renderSlotCard(slot, fighterId) {
+  const f = getFighterConfig(fighterId);
+  const preview = document.getElementById(`${slot}-selected-preview`);
+  const moves = document.getElementById(`${slot}-move-list`);
+  const nameEl = document.getElementById(`${slot}-name-label`);
+  const statusEl = document.getElementById(`${slot}-status-badge`);
+
+  if (appState.mode === 'online') {
+    const info = appState.roomPlayers[slot];
+    nameEl.textContent = info ? `· ${info.name}` : '· Đang chờ...';
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = info?.ready ? (info.isAI ? 'CPU SẴN SÀNG' : 'ĐÃ SẴN SÀNG ✔') : (info ? 'CHƯA SẴN SÀNG' : 'TRỐNG');
+    statusEl.classList.toggle('ready', Boolean(info?.ready));
+  } else {
+    nameEl.textContent = slot === 'p2' && appState.mode === 'ai' ? '· CPU' : '';
+    statusEl.classList.add('hidden');
+  }
+
+  preview.innerHTML = `
+    <img src="${f.assets.portrait}" alt="${f.name}" />
+    <h3>${f.name}</h3>
+    <span class="role-tag">${f.role}</span>
+  `;
+
+  const isP2Local = slot === 'p2' && appState.mode === 'local';
+  const jKey = isP2Local ? '1' : 'J';
+  const kKey = isP2Local ? '2' : 'K';
+  const downKey = isP2Local ? '↓' : 'S';
+  const upKey = isP2Local ? '↑' : 'W';
+  const supKey = isP2Local ? '5' : 'I';
+
+  moves.innerHTML = `
+    <div class="move-item"><strong>[${jKey} / ${kKey} / ${upKey}+${kKey}] Võ tay không</strong><span>Đấm 3 nhịp, Đá 2 nhịp, Nhảy phi cước & Đá xoay</span></div>
+    <div class="move-item"><strong>[${downKey}+${jKey} / ${downKey}+${kKey}] Đánh dưới</strong><span>Đấm thấp & Quét trụ ngã sàn (phá đỡ đứng)</span></div>
+    <div class="move-item"><strong>[↓→ + ${jKey}] Skill 1: ${f.moves.special1.name}</strong><span>Tổ hợp chưởng (hoặc ←→+${jKey}) · ${f.moves.special1.rageCost} Nộ</span></div>
+    <div class="move-item"><strong>[↓→ + ${kKey}] Skill 2: ${f.moves.special2.name}</strong><span>Tổ hợp chưởng (hoặc ←→+${kKey}) · ${f.moves.special2.rageCost} Nộ</span></div>
+    <div class="move-item"><strong>[${supKey}] ${f.moves.finishHim.name}</strong><span>100 Nộ · Cameo: ${f.cameo.label}</span></div>
+  `;
+}
+
+function enterMatchScreen(isTvMode) {
+  pressedKeys.clear();
+  tappedKeys.clear();
+  appState.lastSentInputJson = '';
+  appState.paused = false;
+  appState.showedResult = false;
+  document.getElementById('pause-panel').classList.add('hidden');
+  document.getElementById('btn-pause').classList.toggle('hidden', !appState.localEngine);
+  showScreen('match');
+  screens.match.classList.toggle('tv-mode', isTvMode);
+  document.getElementById('p2-controls-group').classList.toggle('hidden', appState.mode !== 'local');
+  document.getElementById('match-over-panel').classList.add('hidden');
+  document.getElementById('disconnect-panel').classList.add('hidden');
+  updateRoomBadges();
+  sound.startBgm();
+  startRenderLoop();
+}
+
+function startLocalMatch() {
+  appState.localEngine = new FightingEngine(appState.p1Pick, appState.p2Pick);
+  appState.netNames = {
+    p1: appState.myName || 'P1',
+    p2: appState.mode === 'ai' ? 'CPU GYMO' : 'P2',
+  };
+  renderer.loadAssets([appState.p1Pick, appState.p2Pick]);
+  enterMatchScreen(false);
+}
+
+function syncMatchOverPanel(state) {
+  if (appState.showedResult || state.phase !== MatchPhase.MATCH_OVER || !state.winnerSlot) return;
+  appState.showedResult = true;
+  document.getElementById('btn-pause').classList.add('hidden');
+  const winner = state.fighters[state.winnerSlot];
+  const cfg = getFighterConfig(winner.fighterId);
+  document.getElementById('match-over-title').textContent = `${cfg.name.toUpperCase()} CHIẾN THẮNG!`;
+  document.getElementById('match-over-quote').textContent = `"${cfg.quotes.win}"`;
+  const isSpec = appState.mode === 'spectator';
+  document.getElementById('btn-rematch').classList.toggle('hidden', isSpec);
+  document.getElementById('btn-back-lobby').classList.toggle('hidden', isSpec);
+  document.getElementById('match-over-panel').classList.remove('hidden');
+}
+
+function startRenderLoop() {
+  if (appState.rafId) cancelAnimationFrame(appState.rafId);
+  appState.lastTime = performance.now();
+  appState.accumulator = 0;
+
+  const engine = appState.localEngine;
+  let current = engine?.getSnapshot();
+  let previous = null;
+  const loop = (now) => {
+    const elapsed = Math.max(0, Math.min(0.1, (now - appState.lastTime) / 1000));
+    appState.lastTime = now;
+    const nowSec = now / 1000;
+    if (appState.paused) { appState.rafId = null; return; }
+
+    if (engine) {
+      appState.accumulator += elapsed;
+      while (appState.accumulator >= DT && current.phase !== MatchPhase.MATCH_OVER) {
+        const inputs = appState.mode === 'ai'
+          ? { p1: readSinglePlayerInput(), p2: computeAIInput(engine, 'p2') }
+          : { p1: readP1Input(), p2: readP2Input() };
+        const events = engine.step(inputs);
+        tappedKeys.clear();
+        for (const ev of events) sound.handleEvent(ev);
+        previous = current;
+        current = engine.getSnapshot();
+        appState.accumulator -= DT;
+      }
+      renderer.render(blendFrames(previous, current, appState.accumulator / DT), appState.netNames, nowSec);
+      syncMatchOverPanel(current);
+    } else {
+      const frame = appState.netFrames.sample(now);
+      if (frame) {
+        renderer.render(frame, appState.netNames, nowSec);
+        syncMatchOverPanel(frame);
+      } else {
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.font = '700 28px Chakra Petch, sans-serif';
+        ctx.fillStyle = '#f5c542';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Đang chờ trận đấu tại PHÒNG ${appState.roomCode || ''}...`, canvas.width / 2, canvas.height / 2);
+      }
+    }
+
+    appState.rafId = requestAnimationFrame(loop);
+  };
+  appState.rafId = requestAnimationFrame(loop);
+}
+
+function stopRenderLoop() {
+  if (appState.rafId) { cancelAnimationFrame(appState.rafId); appState.rafId = null; }
+  sound.stopBgm();
+}
+
+function leaveToTitle() {
+  stopRenderLoop();
+  net.send({ type: 'leave_room' });
+  appState.roomCode = null;
+  appState.mySlot = null;
+  appState.localEngine = null;
+  pressedKeys.clear();
+  tappedKeys.clear();
+  appState.netFrames = new NetworkFrames();
+  appState.aiInRoom = false;
+  screens.match.classList.remove('tv-mode');
+  document.getElementById('tv-live-badge').classList.add('hidden');
+  showScreen('title');
+}
+
+function sendInput() {
+  if (appState.mode !== 'online' || !appState.mySlot || !screens.match.classList.contains('active')) return;
+  const input = readSinglePlayerInput();
+  const json = JSON.stringify(input);
+  if (json === appState.lastSentInputJson) return;
+  appState.lastSentInputJson = json;
+  net.send({ type: 'input', input });
+}
+
+function pauseLocal(paused) {
+  if (!appState.localEngine || appState.showedResult || appState.paused === paused ||
+      !screens.match.classList.contains('active')) return;
+  pressedKeys.clear();
+  tappedKeys.clear();
+  appState.paused = paused;
+  document.getElementById('pause-panel').classList.toggle('hidden', !paused);
+  if (paused) { stopRenderLoop(); document.getElementById('btn-resume').focus(); }
+  else { sound.startBgm(); startRenderLoop(); }
+}
+
+window.addEventListener('keydown', (e) => {
+  sound.unlock();
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || !screens.match.classList.contains('active')) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') { pauseLocal(!appState.paused); return; }
+  if (e.code === 'KeyF') { document.getElementById('btn-fullscreen').click(); return; }
+  if (appState.paused || appState.showedResult || appState.mode === 'spectator') return;
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+  if (appState.localEngine && !pressedKeys.has(e.code)) tappedKeys.add(e.code);
+  pressedKeys.add(e.code);
+  sendInput();
+});
+
+window.addEventListener('keyup', (e) => {
+  if (pressedKeys.delete(e.code)) sendInput();
+});
+
+function releaseInputs() {
+  pressedKeys.clear();
+  tappedKeys.clear();
+  sendInput();
+  pauseLocal(true);
+}
+window.addEventListener('blur', releaseInputs);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInputs(); });
+
+document.getElementById('btn-pause').addEventListener('click', () => pauseLocal(true));
+document.getElementById('btn-resume').addEventListener('click', () => pauseLocal(false));
+document.getElementById('btn-paused-menu').addEventListener('click', leaveToTitle);
+
+for (const btn of document.querySelectorAll('[data-cpu-step]')) {
+  btn.addEventListener('click', () => {
+    const idx = FIGHTER_LIST.findIndex((f) => f.id === appState.p2Pick);
+    const next = (idx + Number(btn.dataset.cpuStep) + FIGHTER_LIST.length) % FIGHTER_LIST.length;
+    const fighterId = FIGHTER_LIST[next].id;
+    if (appState.mode === 'online') net.send({ type: 'select_cpu', fighterId });
+    else { appState.cpuChosen = true; appState.p2Pick = fighterId; renderSelectScreen(); }
+  });
+}
+
+document.getElementById('btn-mode-ai').addEventListener('click', () => {
+  sound.unlock();
+  appState.mode = 'ai';
+  appState.cpuChosen = false;
+  appState.roomCode = null;
+  appState.p1Pick = 'dat';
+  appState.p2Pick = 'hoang';
+  showScreen('select');
+  renderSelectScreen();
+});
+
+document.getElementById('btn-mode-local').addEventListener('click', () => {
+  sound.unlock();
+  appState.mode = 'local';
+  appState.roomCode = null;
+  appState.p1Pick = 'dat';
+  appState.p2Pick = 'trieu';
+  appState.pickTurn = 'p1';
+  showScreen('select');
+  renderSelectScreen();
+});
+
+document.getElementById('btn-mode-create-room').addEventListener('click', async () => {
+  sound.unlock();
+  appState.myName = document.getElementById('input-player-name').value.trim() || 'Người chơi 1';
+  try {
+    await net.connect();
+    net.send({ type: 'create_room', role: 'player', name: appState.myName, fighterId: 'dat' });
+  } catch {
+    showError('title-error', 'Không kết nối được server WebSocket!');
+  }
+});
+
+async function joinRoomByRole(role) {
+  sound.unlock();
+  const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+  if (!code || code.length < 4) { showError('title-error', 'Nhập mã phòng gồm 4 ký tự!'); return; }
+  appState.myName = document.getElementById('input-player-name').value.trim() || 'Đồng nghiệp';
+  try {
+    await net.connect();
+    net.send({ type: 'join_room', code, role, name: appState.myName });
+  } catch {
+    showError('title-error', 'Không kết nối được server WebSocket!');
+  }
+}
+
+document.getElementById('btn-join-player').addEventListener('click', () => joinRoomByRole('player'));
+document.getElementById('btn-join-spectator').addEventListener('click', () => joinRoomByRole('spectator'));
+
+document.getElementById('btn-copy-lan').addEventListener('click', () => {
+  const url = document.getElementById('lan-url-text').textContent;
+  navigator.clipboard?.writeText(url).catch(() => {});
+  const btn = document.getElementById('btn-copy-lan');
+  btn.textContent = 'ĐÃ COPY!';
+  setTimeout(() => { btn.textContent = 'COPY'; }, 1200);
+});
+
+document.getElementById('btn-select-back').addEventListener('click', leaveToTitle);
+document.getElementById('btn-copy-room').addEventListener('click', () => {
+  if (appState.roomCode) navigator.clipboard?.writeText(appState.roomCode).catch(() => {});
+});
+document.getElementById('chk-room-ai').addEventListener('change', (e) => {
+  net.send({ type: 'toggle_ai_opponent', enabled: e.target.checked });
+});
+document.getElementById('btn-ready').addEventListener('click', () => {
+  sound.unlock();
+  appState.ready = !appState.ready;
+  net.send({ type: 'toggle_ready', ready: appState.ready });
+  renderSelectScreen();
+});
+document.getElementById('btn-start-match').addEventListener('click', () => {
+  sound.unlock();
+  if (appState.mode === 'online') net.send({ type: 'start_match' });
+  else startLocalMatch();
+});
+document.getElementById('btn-rematch').addEventListener('click', () => {
+  sound.unlock();
+  if (appState.mode === 'online') net.send({ type: 'rematch' });
+  else startLocalMatch();
+});
+document.getElementById('btn-back-lobby').addEventListener('click', () => {
+  stopRenderLoop();
+  if (appState.mode === 'online') { net.send({ type: 'back_to_lobby' }); showScreen('select'); }
+  else { showScreen('select'); renderSelectScreen(); }
+});
+document.getElementById('btn-match-menu').addEventListener('click', leaveToTitle);
+document.getElementById('btn-leave-match').addEventListener('click', leaveToTitle);
+document.getElementById('btn-disconnect-lobby').addEventListener('click', () => {
+  stopRenderLoop();
+  document.getElementById('disconnect-panel').classList.add('hidden');
+  net.send({ type: 'back_to_lobby' });
+  showScreen('select');
+});
+document.getElementById('btn-disconnect-menu').addEventListener('click', leaveToTitle);
+document.getElementById('btn-toggle-bgm').addEventListener('click', (e) => {
+  sound.unlock();
+  sound.bgmEnabled = !sound.bgmEnabled;
+  if (sound.bgmEnabled && !appState.paused) sound.startBgm();
+  else sound.stopBgm();
+  e.target.textContent = sound.bgmEnabled ? '🔊 Nhạc' : '🔇 Nhạc';
+});
+document.getElementById('btn-toggle-sfx').addEventListener('click', (e) => {
+  sound.sfxEnabled = !sound.sfxEnabled;
+  e.target.textContent = sound.sfxEnabled ? '🔔 SFX' : '🔕 SFX';
+});
+document.getElementById('btn-toggle-crt').addEventListener('click', () => {
+  document.getElementById('crt-overlay').classList.toggle('hidden');
+});
+document.getElementById('btn-fullscreen').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.().catch(() => {});
+});
+
+(async function init() {
+  renderer.loadAssets();
+  try {
+    const res = await fetch('/api/server-info');
+    const info = await res.json();
+    // Dùng tên miền bên ngoài thay vì IP máy chủ nội bộ khi chia sẻ game qua HTTPS.
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    document.getElementById('lan-url-text').textContent =
+      (local && info.lanUrls?.[0]) || window.location.origin;
+  } catch {
+    document.getElementById('lan-url-text').textContent = window.location.origin;
+  }
+})();

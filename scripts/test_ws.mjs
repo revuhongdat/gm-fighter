@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
+import WebSocket from 'ws';
+import { FIGHTER_LIST } from '../shared/fighters.js';
+import { TICK_RATE } from '../shared/constants.js';
+
+const WS_URL = process.env.WS_URL || `ws://127.0.0.1:${process.env.PORT || 3000}`;
+
+function connectClient() {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(WS_URL);
+    const msgs = [];
+    ws.on('open', () => resolve({ ws, msgs }));
+    ws.on('message', (data) => msgs.push({ ...JSON.parse(data.toString()), receivedAt: performance.now() }));
+    ws.on('error', reject);
+  });
+}
+
+function waitFor(client, predicate, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const found = client.msgs.find(predicate);
+      if (found) { clearInterval(timer); resolve(found); }
+      else if (Date.now() - start > timeoutMs) {
+        clearInterval(timer);
+        reject(new Error(`Timeout chờ WS (${client.msgs.length} msgs)`));
+      }
+    }, 30);
+  });
+}
+
+const p1 = await connectClient();
+const p2 = await connectClient();
+const tv = await connectClient();
+
+p1.ws.send(JSON.stringify({ type: 'create_room', role: 'player', name: 'Đạt Test', fighterId: 'dat' }));
+const roomCode = (await waitFor(p1, (m) => m.type === 'joined')).code;
+console.log(`Đã tạo phòng: ${roomCode}`);
+
+p1.ws.send(JSON.stringify({ type: 'toggle_ai_opponent', enabled: true }));
+await waitFor(p1, (m) => m.type === 'room_update' && m.aiOpponent);
+for (const fighter of FIGHTER_LIST) {
+  p1.msgs.length = 0;
+  p1.ws.send(JSON.stringify({ type: 'select_cpu', fighterId: fighter.id }));
+  await waitFor(p1, (m) => m.type === 'room_update' && m.players.p2?.fighterId === fighter.id);
+}
+p1.ws.send(JSON.stringify({ type: 'toggle_ai_opponent', enabled: false }));
+await waitFor(p1, (m) => m.type === 'room_update' && !m.aiOpponent);
+
+p2.ws.send(JSON.stringify({ type: 'join_room', code: roomCode, role: 'player', name: 'Hoàng Test' }));
+await waitFor(p2, (m) => m.type === 'joined' && m.slot === 'p2');
+tv.ws.send(JSON.stringify({ type: 'join_room', code: roomCode, role: 'spectator' }));
+await waitFor(tv, (m) => m.type === 'joined' && m.role === 'spectator');
+
+p1.ws.send(JSON.stringify({ type: 'start_match' }));
+await waitFor(p1, (m) => m.type === 'match_started');
+await waitFor(tv, (m) => m.type === 'match_started');
+
+const fightStateP1 = await waitFor(p1, (m) => m.type === 'game_state' && m.state.phase === 'FIGHT', 4000);
+const initialX = fightStateP1.state.fighters.p1.x;
+p1.ws.send(JSON.stringify({ type: 'input', input: { right: true } }));
+const movedTv = await waitFor(tv, (m) => m.type === 'game_state' && m.state.fighters.p1.x > initialX + 15, 3000);
+assert.equal(movedTv.spectatorCount, 1);
+
+const startTick = movedTv.state.tick;
+const last = await waitFor(tv, (m) => m.type === 'game_state' && m.state.tick >= startTick + TICK_RATE);
+const states = tv.msgs.filter((m) => m.type === 'game_state' && m.state.tick >= startTick && m.state.tick <= last.state.tick);
+const rate = (states.length - 1) * 1000 / (last.receivedAt - movedTv.receivedAt);
+assert.ok(rate > TICK_RATE * 0.8 && rate < TICK_RATE * 1.2, `Nhịp TV bất thường: ${rate.toFixed(1)} Hz`);
+console.log(`TV trung bình ${rate.toFixed(1)} Hz. Chọn đủ ${FIGHTER_LIST.length} tướng cho CPU.`);
+
+if (process.argv.includes('--full')) {
+  const attack = (data) => {
+    const { state } = JSON.parse(data.toString());
+    if (state?.phase !== 'FIGHT') return;
+    const { p1: me, p2: other } = state.fighters;
+    if (me.state !== 'WALK' && me.state !== 'IDLE') return;
+    if (other.x - me.x > 130) {
+      if (me.state !== 'WALK') p1.ws.send(JSON.stringify({ type: 'input', input: { right: true } }));
+    } else {
+      p1.ws.send(JSON.stringify({ type: 'input', input: { kick: true } }));
+      p1.ws.send(JSON.stringify({ type: 'input', input: {} }));
+    }
+  };
+  p1.ws.on('message', attack);
+  await waitFor(tv, (m) => m.state?.phase === 'MATCH_OVER', 40000);
+  p1.ws.off('message', attack);
+  await wait(200);
+  assert.equal(tv.msgs.filter((m) => m.state?.phase === 'MATCH_OVER').length, 1);
+  p1.ws.send(JSON.stringify({ type: 'rematch' }));
+  await waitFor(tv, (m) => m.state?.phase === 'INTRO' && m.state.round === 1);
+  console.log('Kết thúc BO3 & Rematch TV PASS!');
+}
+
+p1.ws.close(); p2.ws.close(); tv.ws.close();
+console.log('✅ TEST WEBSOCKET V2.0 PASS 100%!');

@@ -1,0 +1,79 @@
+// Kích thước chuẩn màn hình logic 16:9 dùng chung cho server và client
+export const STAGE_WIDTH = 1280;
+export const STAGE_HEIGHT = 720;
+export const FLOOR_Y = 640;
+export const STAGE_LEFT = 90;
+export const STAGE_RIGHT = 1190;
+
+// Thông số luật thi đấu BO3
+export const MAX_HP = 100;
+export const MAX_RAGE = 100;
+export const ROUND_TIME = 99;
+export const ROUNDS_TO_WIN = 2;
+export const FINISH_HIM_THRESHOLD = 32;
+
+// Vòng lặp mô phỏng cố định 60Hz
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+
+// Thông số vật lý di chuyển
+export const GRAVITY = 2400;
+export const JUMP_VEL = -900;
+export const WALK_SPEED = 360;
+export const DASH_SPEED = 780;
+export const PUSHBOX_HALF_WIDTH = 44;
+
+// Trạng thái nhân vật (Võ thuật tay không + Đánh dưới + Nhảy đá các kiểu + 2 Skill + Ngã sàn 4 pha)
+export const FighterState = {
+  IDLE: 'IDLE',
+  WALK: 'WALK',
+  CROUCH: 'CROUCH',
+  JUMP: 'JUMP',
+  GUARD_HIGH: 'GUARD_HIGH',
+  GUARD_LOW: 'GUARD_LOW',
+  DASH: 'DASH',
+  PUNCH_1: 'PUNCH_1',
+  PUNCH_2: 'PUNCH_2',
+  PUNCH_3: 'PUNCH_3',
+  KICK_1: 'KICK_1',
+  KICK_2: 'KICK_2',
+  LOW_PUNCH: 'LOW_PUNCH',
+  LOW_SWEEP: 'LOW_SWEEP',
+  AIR_PUNCH: 'AIR_PUNCH',
+  AIR_KICK: 'AIR_KICK',
+  AIR_ROUNDHOUSE: 'AIR_ROUNDHOUSE',
+  SPECIAL_1: 'SPECIAL_1',
+  SPECIAL_2: 'SPECIAL_2',
+  SUPER_START: 'SUPER_START',
+  HURT_HIGH: 'HURT_HIGH',
+  HURT_GUT: 'HURT_GUT',
+  KNOCKDOWN: 'KNOCKDOWN',
+  VICTORY: 'VICTORY',
+  DEFEAT: 'DEFEAT',
+};
+
+// Pha của trận đấu
+export const MatchPhase = {
+  INTRO: 'INTRO',
+  FIGHT: 'FIGHT',
+  FINISH_CUTSCENE: 'FINISH_CUTSCENE',
+  ROUND_OVER: 'ROUND_OVER',
+  MATCH_OVER: 'MATCH_OVER',
+};
+
+// Input rỗng mặc định
+export function emptyInput() {
+  return {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    punch: false,
+    kick: false,
+    light: false,   // Alias cho J
+    heavy: false,   // Alias cho K
+    special: false, // Alias cũ cho U -> cũng chỉ ra đấm tay nếu không vuốt tổ hợp
+    guard: false,
+    super: false,
+  };
+}
