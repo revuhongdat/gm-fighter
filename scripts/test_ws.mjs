@@ -110,7 +110,7 @@ if (process.argv.includes('--full')) {
     }
   };
   p1.ws.on('message', attack);
-  await waitFor(tv, (m) => m.state?.phase === 'MATCH_OVER', 40000);
+  await waitFor(tv, (m) => m.state?.phase === 'MATCH_OVER', 70000);
   p1.ws.off('message', attack);
   await wait(200);
   assert.equal(tv.msgs.filter((m) => m.state?.phase === 'MATCH_OVER').length, 1);

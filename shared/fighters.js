@@ -7,7 +7,7 @@
  */
 function buildFighter({
   id, name, role, title, color, prop, pet,
-  stats, special1, special2, finishHim, quotes,
+  playstyle, stats, special1, special2, finishHim, quotes,
 }) {
   const folder = `/assets/fighters/${id}/`;
   const s1 = {
@@ -47,6 +47,7 @@ function buildFighter({
     title,
     fullName: `${name} — ${title}`,
     accentColor: color,
+    playstyle,
     assets: {
       portrait: `${folder}portrait.jpg`,
       headIdle: `${folder}head_idle.png`,
@@ -148,15 +149,18 @@ export const FIGHTERS = {
   dat: buildFighter({
     id: 'dat', name: 'Đạt', role: 'Developer', title: 'Cao Thủ Fix Nóng',
     color: '#2ef4cc', prop: 'Chuột dây & Ngón tay thối', pet: 'Robot Mini',
-    stats: { speed: 392, reach: 162, punchDamage: 6, kickDamage: 9.5, superDamage: 41 },
+    playstyle: 'Áp sát · Kéo vào tầm đấm',
+    stats: { speed: 412, reach: 171, punchDamage: 7.5, kickDamage: 11.5, sweepDamage: 12, superDamage: 41 },
     special1: {
       name: 'Phi Chuột Dây', projectileStyle: 'wired_mouse', trajectory: 'whip',
-      damage: 11, projectileSpeed: 960, projectileRadius: 22, rageCost: 20,
+      damage: 12, projectileSpeed: 940, projectileRadius: 22, rageCost: 19,
+      startup: 0.10, duration: 0.39, counter: 'Cúi né chuột hoặc đứng đỡ',
       knockback: -300, hitstun: 0.34, knockdown: false, sfx: 'whip_mouse',
     },
     special2: {
       name: 'Ngón Tay Thối', projectileStyle: 'middle_finger', trajectory: 'blast',
-      damage: 17, projectileSpeed: 0, projectileRadius: 72, rageCost: 25,
+      damage: 19, projectileSpeed: 0, projectileRadius: 61, rageCost: 25,
+      startup: 0.22, duration: 0.65, projectileLife: 0.12, counter: 'Lùi khỏi tầm hoặc đứng đỡ',
       knockback: 420, hitstun: 0.42, knockdown: true, sfx: 'taunt_finger',
     },
     finishHim: {
@@ -202,15 +206,18 @@ export const FIGHTERS = {
   hoang: buildFighter({
     id: 'hoang', name: 'Hoàng', role: 'Developer', title: 'Cao Thủ Ứng Dụng',
     color: '#64a7ff', prop: 'Bàn phím cơ & Ấm nước', pet: 'Mèo Đen',
-    stats: { speed: 388, reach: 164, punchDamage: 6, kickDamage: 9.5, superDamage: 40 },
+    playstyle: 'Giữ tầm giữa · Đẩy lùi và chặn đường vào',
+    stats: { speed: 383, reach: 165, punchDamage: 6.5, kickDamage: 10, superDamage: 40 },
     special1: {
       name: 'Phi Bàn Phím Cơ', projectileStyle: 'keyboard_throw', trajectory: 'linear',
-      damage: 12, projectileSpeed: 760, projectileRadius: 26,
-      knockback: 240, hitstun: 0.26, knockdown: false, sfx: 'click',
+      damage: 15, projectileSpeed: 880, projectileRadius: 25, projectileLife: 0.90,
+      startup: 0.067, duration: 0.37, counter: 'Cúi né bàn phím rồi áp sát',
+      knockback: 370, hitstun: 0.28, knockdown: false, sfx: 'click',
     },
     special2: {
       name: 'Ném Ấm Nước Sôi', projectileStyle: 'kettle_throw', trajectory: 'lob',
-      damage: 17, projectileSpeed: 500, projectileRadius: 26,
+      damage: 18, projectileSpeed: 485, projectileRadius: 33, rageCost: 23,
+      startup: 0.13, duration: 0.47, counter: 'Đứng đỡ hoặc tránh điểm rơi',
       knockback: 360, hitstun: 0.38, knockdown: true, sfx: 'kettle_steam',
     },
     finishHim: {
@@ -303,17 +310,20 @@ export const FIGHTERS = {
   linh: buildFighter({
     id: 'linh', name: 'Linh', role: 'Designer', title: 'Phù Thuỷ Bảng Màu',
     color: '#ff746e', prop: 'Pen Tool & Bảng màu', pet: 'Mèo Tam Thể',
-    stats: { speed: 396, reach: 166, punchDamage: 5.5, kickDamage: 9 },
+    playstyle: 'Đổi nhịp · Bắn xa, ép đối thủ di chuyển',
+    stats: { speed: 420, reach: 166, punchDamage: 6, kickDamage: 10, airDamage: 9.5, airRoundhouseDamage: 12 },
     special1: {
       // Một nét bút nhanh để ép từ xa. Đối thủ vẫn có thể cúi né hoặc đỡ.
       name: 'Pen Tool', projectileStyle: 'pen_tool', trajectory: 'linear',
-      damage: 17, projectileSpeed: 1020, projectileRadius: 21,
-      knockback: 175, hitstun: 0.24, knockdown: false, sfx: 'send',
+      damage: 18, projectileSpeed: 1020, projectileRadius: 21, rageCost: 18,
+      startup: 0.05, duration: 0.26, counter: 'Cúi né tia hoặc đứng đỡ',
+      knockback: 215, hitstun: 0.24, knockdown: false, sfx: 'send',
     },
     special2: {
       // Bão Màu rơi từ trên xuống và quật ngã, cần nhắm theo đường cong.
       name: 'Bão Màu', projectileStyle: 'color_storm', trajectory: 'lob',
-      damage: 20, projectileSpeed: 530, projectileRadius: 40, sfx: 'slam',
+      damage: 20, projectileSpeed: 550, projectileRadius: 40, rageCost: 23,
+      startup: 0.17, duration: 0.46, counter: 'Đứng đỡ hoặc chạy qua dưới cung bay', sfx: 'slam',
     },
     finishHim: {
       name: 'FINAL CỦA FINAL!', cutsceneStyle: 'brush',

@@ -106,6 +106,7 @@
   #screen-select .move-list { gap: 3px; font-size: 11px; line-height: 1.15; }
   #screen-select .move-item { border-width: 2px; padding: 3px 4px; }
   #screen-select .move-item:nth-last-child(n+4), #screen-select .move-item span { display: none; }
+  #screen-select .move-item .counter-tip { display: block; margin-top: 2px; }
   #screen-select .status-pill { font-size: 11px; padding: 3px; }
   #screen-select .roster-center {
     grid-column: 1 / -1;

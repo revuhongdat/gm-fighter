@@ -118,6 +118,12 @@ export class SoundEngine {
         break;
       case 'floor_slam': this.floorSlam(); break;
       case 'special_cast':
+        if (ev.windup) {
+          this.playTone(650, ev.windup, 'triangle', 0.075, 980);
+          break;
+        }
+        // Chiêu phát ngay dùng cùng tiếng phóng.
+      case 'special_release':
       case 'projectile_pop':
         if (ev.sfx === 'whip_mouse') this.whipMouse();
         else if (ev.sfx === 'taunt_finger') this.tauntFinger();

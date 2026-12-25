@@ -6,7 +6,10 @@ export const STAGE_LEFT = 90;
 export const STAGE_RIGHT = 1190;
 
 // Thông số luật thi đấu BO3
-export const MAX_HP = 150;
+export const MAX_HP = 240;
+export const COMEBACK_HP_RATIO = 0.30;
+export const COMEBACK_DAMAGE_BONUS = 0.15;
+export const PASSIVE_RAGE_PER_SECOND = 2.25;
 export const MAX_RAGE = 100;
 export const ROUND_TIME = 99;
 export const ROUNDS_TO_WIN = 2;

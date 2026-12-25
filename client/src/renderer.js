@@ -1,6 +1,6 @@
-import { FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=rooms1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=queue1';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=queue1';
+import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=style1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=style1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=style1';
 import { PixelRig } from './pixel-rig.js?v=impact1';
 
 export class GameRenderer {
@@ -162,6 +162,25 @@ export class GameRenderer {
     // Giữ nguyên kích thước nhân vật trong sàn đấu khi nâng độ phân giải sprite.
     ctx.drawImage(frameCanvas, -140, -270, 280, 280);
     ctx.globalAlpha = 1;
+
+    // Vòng sáng co về tay báo thời điểm phóng chiêu, dùng cùng stateTime trên cả TV.
+    const move = f.state === FighterState.SPECIAL_1 ? cfg.moves.special1
+      : f.state === FighterState.SPECIAL_2 ? cfg.moves.special2 : null;
+    if (move?.startup && f.stateTime < move.startup) {
+      const progress = f.stateTime / move.startup;
+      const x = 78;
+      const y = -135;
+      const radius = 32 - 20 * progress;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = cfg.accentColor;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fff5cf';
+      ctx.beginPath();
+      ctx.arc(x, y, 4 + 5 * progress, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Vệt quyền cước chi tiết theo từng đòn đánh
     this.drawMeleeTrail(ctx, f, cfg, nowSec);
@@ -570,8 +589,8 @@ export class GameRenderer {
     if (p2Portrait) ctx.drawImage(p2Portrait, STAGE_WIDTH - 94, 18, 74, 74);
     ctx.strokeRect(STAGE_WIDTH - 96, 16, 78, 78);
 
-    this.drawHealthBar(ctx, 108, topY, barW, barH, p1.hp, p1.delayedHp, false);
-    this.drawHealthBar(ctx, STAGE_WIDTH - 108 - barW, topY, barW, barH, p2.hp, p2.delayedHp, true);
+    this.drawHealthBar(ctx, 108, topY, barW, barH, p1, false);
+    this.drawHealthBar(ctx, STAGE_WIDTH - 108 - barW, topY, barW, barH, p2, true);
     this.drawRageBar(ctx, 108, topY + 34, 300, 16, p1.rage, false);
     this.drawRageBar(ctx, STAGE_WIDTH - 108 - 300, topY + 34, 300, 16, p2.rage, true);
 
@@ -611,7 +630,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawHealthBar(ctx, x, y, w, h, hp, delayedHp, alignRight) {
+  drawHealthBar(ctx, x, y, w, h, { hp, delayedHp, comebackActive }, alignRight) {
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
     const hpW = Math.max(0, (hp / MAX_HP) * w);
@@ -619,11 +638,24 @@ export class GameRenderer {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(alignRight ? x + w - delayW : x, y, delayW, h);
     const grad = ctx.createLinearGradient(x, y, x, y + h);
-    if (hp <= MAX_HP * .3) { grad.addColorStop(0, '#fb923c'); grad.addColorStop(1, '#ef4444'); }
+    if (comebackActive) { grad.addColorStop(0, '#fb923c'); grad.addColorStop(1, '#ef4444'); }
     else { grad.addColorStop(0, '#fde047'); grad.addColorStop(1, '#22c55e'); }
     ctx.fillStyle = grad;
     ctx.fillRect(alignRight ? x + w - hpW : x, y, hpW, h);
-    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = comebackActive ? '#fcb35b' : '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.font = `700 ${this.compact ? 24 : 19}px Chakra Petch, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = comebackActive
+      ? `${hp}/${MAX_HP}  ·  +${Math.round(COMEBACK_DAMAGE_BONUS * 100)}% SÁT THƯƠNG`
+      : `${hp}/${MAX_HP}`;
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 4;
+    ctx.strokeText(label, x + w / 2, y + h / 2, w - 12);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, x + w / 2, y + h / 2, w - 12);
   }
 
   drawRageBar(ctx, x, y, w, h, rage, alignRight) {

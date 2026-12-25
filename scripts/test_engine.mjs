@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DT, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
+import { COMEBACK_HP_RATIO, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine } from '../shared/engine.js';
 import { FIGHTER_LIST } from '../shared/fighters.js';
 
@@ -124,6 +124,7 @@ console.log('6) Đạt: ↓→+J Phi Chuột Dây (kéo đối thủ lại gần
   stepFrames(m, 1, { down: true, right: true });
   stepFrames(m, 1, { right: true, punch: true });
   assert.equal(m.fighters.p1.state, FighterState.SPECIAL_1);
+  stepFrames(m, 8);
   assert.ok(m.projectiles.some((p) => p.style === 'wired_mouse' && p.trajectory === 'whip'));
   const xBefore = m.fighters.p2.x;
   stepFrames(m, 35);
@@ -138,6 +139,7 @@ console.log('6) Đạt: ↓→+J Phi Chuột Dây (kéo đối thủ lại gần
   stepFrames(m, 1, { left: true });
   stepFrames(m, 1, { right: true, kick: true });
   assert.equal(m.fighters.p1.state, FighterState.SPECIAL_2);
+  stepFrames(m, 14);
   assert.ok(m.projectiles.some((p) => p.style === 'middle_finger' && p.trajectory === 'blast'));
   stepFrames(m, 8);
   assert.equal(m.fighters.p2.state, FighterState.KNOCKDOWN);
@@ -158,12 +160,14 @@ console.log('7) Triều (TWS + Quăng Tạ parabol) & Hoàng (Bàn Phím + Ấm 
   mh.fighters.p1.rage = 100;
   stepFrames(mh, 1, { down: true });
   stepFrames(mh, 1, { right: true, punch: true });
+  stepFrames(mh, 8);
   assert.ok(mh.projectiles.some((p) => p.style === 'keyboard_throw'));
   stepFrames(mh, 40);
   mh.fighters.p1.state = FighterState.IDLE;
   mh.fighters.p1.rage = 100;
   stepFrames(mh, 1, { down: true });
   stepFrames(mh, 1, { right: true, kick: true });
+  stepFrames(mh, 11);
   assert.ok(mh.projectiles.some((p) => p.style === 'kettle_throw' && p.trajectory === 'lob'));
 }
 
@@ -179,12 +183,14 @@ for (const fighter of FIGHTER_LIST) {
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { down: true });
   stepFrames(m, 1, { right: true, punch: true });
+  stepFrames(m, Math.ceil((fighter.moves.special1.startup || 0) / DT));
   assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special1.projectileStyle), `${fighter.id} skill 1 lỗi`);
   stepFrames(m, 45);
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { down: true });
   stepFrames(m, 1, { right: true, kick: true });
+  stepFrames(m, Math.ceil((fighter.moves.special2.startup || 0) / DT));
   assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special2.projectileStyle), `${fighter.id} skill 2 lỗi`);
   stepFrames(m, 45);
   m.fighters.p1.state = FighterState.IDLE;
@@ -252,7 +258,8 @@ console.log('11) Giữ hướng chéo khi đang hồi đòn, tự nhảy một l
 console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick và tạo tia riêng');
 {
   const m = duel('dat', 'hoang', 125);
-  const hit = stepFrames(m, 1, { special2: true });
+  stepFrames(m, 1, { special2: true });
+  const hit = stepFrames(m, 14);
   assert.ok(hit.some(e => e.type === 'hit' && e.isHeavy));
   assert.ok(m.effects.some(e => e.kind === 'heavy_spark'));
   const time = m.roundTimer;
@@ -265,7 +272,8 @@ console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick v�
   assert.ok(m.fighters.p2.x > x);
 
   const guarded = duel('dat', 'hoang', 125);
-  const block = stepFrames(guarded, 1, { special2: true }, { guard: true });
+  stepFrames(guarded, 1, { special2: true }, { guard: true });
+  const block = stepFrames(guarded, 14, {}, { guard: true });
   assert.ok(block.some(e => e.type === 'block'));
   assert.ok(guarded.effects.some(e => e.kind === 'block_spark'));
   assert.equal(guarded.hitstopTicks, 1);
@@ -281,6 +289,97 @@ for (const [distance, crouch, shouldHit] of [[350, false, true], [350, true, fal
   assert.equal(events.filter(e => e.type === 'projectile_pop').length, 3);
   assert.equal(events.some(e => e.type === 'hit'), shouldHit);
   assert.equal(m.projectiles.length, 0);
+}
+
+console.log('14) Sáu chiêu có báo trước và có cách phòng thủ ở cả hai phía');
+const counters = [
+  ['dat', 1, 310, { down: true }, 'dodge'],
+  ['dat', 2, 135, { guard: true }, 'guard'],
+  ['hoang', 1, 480, { down: true }, 'dodge'],
+  ['hoang', 2, 365, { guard: true }, 'guard'],
+  ['linh', 1, 720, { down: true }, 'dodge'],
+  ['linh', 2, 450, { guard: true }, 'guard'],
+];
+for (const [id, index, distance, defense, result] of counters) {
+  for (const slot of ['p1', 'p2']) {
+    const other = slot === 'p1' ? 'p2' : 'p1';
+    const opponent = id === 'dat' ? 'hoang' : 'dat';
+    for (const defend of [false, true]) {
+      const m = slot === 'p1' ? duel(id, opponent, distance) : duel(opponent, id, distance);
+      m.fighters.p1.x = 240;
+      m.fighters.p2.x = 240 + distance;
+      m.fighters[slot].rage = 100;
+      const input = defend ? defense : {};
+      const config = FIGHTER_LIST.find(f => f.id === id).moves[`special${index}`];
+      const startup = m.step({ [slot]: { [`special${index}`]: true }, [other]: input });
+      assert.ok(startup.some(e => e.type === 'special_cast' && e.windup > 0));
+      for (let i = 1; i < Math.ceil(config.startup / DT); i++) {
+        m.step({ [other]: input });
+        assert.equal(m.projectiles.length, 0, `${id} phóng trước lúc báo chiêu`);
+      }
+      const events = [];
+      for (let i = 0; i < 100; i++) events.push(...m.step({ [other]: input }));
+      assert.ok(events.some(e => e.type === 'special_release'));
+      assert.equal(events.some(e => e.type === 'hit' && e.attackerSlot === slot), !defend, `${id} chiêu ${index} ${slot}`);
+      assert.equal(events.some(e => e.type === 'block'), defend && result === 'guard');
+    }
+  }
+}
+
+for (const [id, distance, dir] of [['hoang', 365, 'right'], ['linh', 450, 'left']]) {
+  const m = duel(id, 'dat', distance);
+  m.fighters.p1.x = 190;
+  m.fighters.p2.x = 190 + distance;
+  const events = stepFrames(m, 1, { special2: true }, { [dir]: true });
+  events.push(...stepFrames(m, 40, {}, { [dir]: true }), ...stepFrames(m, 39));
+  assert.ok(events.some(e => e.type === 'special_release'));
+  assert.equal(events.some(e => e.type === 'hit'), false);
+}
+
+console.log('15) Có thể ngắt Bão Màu trước lúc phóng và phản công Đạt sau khi lùi né');
+{
+  const m = duel('linh', 'dat', 125);
+  const events = stepFrames(m, 1, { special2: true }, { punch: true });
+  events.push(...stepFrames(m, 40));
+  assert.ok(events.some(e => e.type === 'hit' && e.defenderSlot === 'p1'));
+  assert.ok(events.every(e => e.type !== 'special_release' || e.slot !== 'p1'));
+
+  const whiff = duel('dat', 'linh', 145);
+  const dodge = stepFrames(whiff, 1, { special2: true }, { right: true });
+  dodge.push(...stepFrames(whiff, 21, {}, { right: true }));
+  dodge.push(...stepFrames(whiff, 1, {}, { left: true, guard: true }));
+  dodge.push(...stepFrames(whiff, 12, {}, { left: true }));
+  assert.equal(whiff.fighters.p1.state, FighterState.SPECIAL_2);
+  dodge.push(...stepFrames(whiff, 1, {}, { punch: true }));
+  dodge.push(...stepFrames(whiff, 12));
+  assert.ok(dodge.every(e => e.type !== 'hit' || e.attackerSlot !== 'p1'), 'Đòn tầm gần phải hụt khi lùi ra ngoài');
+  assert.ok(dodge.some(e => e.type === 'hit' && e.attackerSlot === 'p2'), 'Linh phải có thể áp sát phản công');
+}
+
+console.log('16) Máu 240, Nộ tăng chậm và chỉ gỡ thế khi dưới 30% máu');
+{
+  const idle = duel('dat', 'hoang', 540);
+  assert.equal(idle.fighters.p1.hp, 240);
+  const initialRage = idle.fighters.p1.rage;
+  stepFrames(idle, 60);
+  assert.ok(Math.abs(idle.fighters.p1.rage - initialRage - 2.25) < 1e-8);
+  const threshold = MAX_HP * COMEBACK_HP_RATIO;
+  for (const [hp, guard, expected] of [[threshold, false, 7.5], [threshold - 1, false, 8.63], [threshold - 1, true, 1.5]]) {
+    const m = duel('dat', 'hoang', 125);
+    m.fighters.p1.hp = hp;
+    const events = stepFrames(m, 10, { punch: true }, { guard });
+    assert.equal(m.getSnapshot().fighters.p1.comebackActive, hp < threshold);
+    if (guard) assert.ok(events.some(e => e.type === 'block'));
+    else assert.equal(events.find(e => e.type === 'hit')?.damage, expected);
+    assert.ok(Math.abs(m.fighters.p2.hp - (MAX_HP - expected)) < 1e-8);
+  }
+
+  const both = duel('dat', 'dat', 125);
+  both.fighters.p1.hp = threshold;
+  both.fighters.p2.hp = threshold;
+  const hits = stepFrames(both, 10, { punch: true }, { punch: true }).filter(e => e.type === 'hit');
+  assert.equal(hits.length, 2);
+  assert.equal(hits[0].damage, hits[1].damage, 'Đòn trúng cùng tick không được kích gỡ thế cho riêng người đánh sau');
 }
 
 console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

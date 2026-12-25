@@ -1,11 +1,11 @@
 import { DT, MatchPhase } from '/shared/constants.js';
 import { blendFrames, NetworkFrames } from './motion.js';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=queue1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=queue1';
-import { SoundEngine } from './audio.js?v=impact1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=style1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=style1';
+import { SoundEngine } from './audio.js?v=style1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=queue1';
-import { TouchControls, touchLayout } from './touch.js?v=queue1';
+import { GameRenderer } from './renderer.js?v=style1';
+import { TouchControls, touchLayout } from './touch.js?v=style1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -297,15 +297,19 @@ function renderSlotCard(slot, fighterId) {
   preview.innerHTML = `
     <img src="${f.assets.portrait}" alt="${f.name}" />
     <h3>${f.name}</h3>
-    <span class="role-tag">${f.role}</span>
+    <span class="role-tag">${f.playstyle || f.role}</span>
   `;
+
+  const skillDetails = (move, fallback = '') => move.counter
+    ? `<span class="counter-tip">${move.rageCost} Nộ · ${move.counter}</span>`
+    : `<span>${fallback}${move.rageCost} Nộ</span>`;
 
   if (touchLayout.matches) {
     moves.innerHTML = `
       <div class="move-item"><strong>Đấm / Đá</strong><span>Chạm liên tiếp để nối đòn</span></div>
       <div class="move-item"><strong>↓ + Đấm / Đá</strong><span>Đấm thấp hoặc quét chân</span></div>
-      <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong><span>${f.moves.special1.rageCost} Nộ</span></div>
-      <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong><span>${f.moves.special2.rageCost} Nộ</span></div>
+      <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong>${skillDetails(f.moves.special1)}</div>
+      <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong>${skillDetails(f.moves.special2)}</div>
     `;
     return;
   }
@@ -318,8 +322,8 @@ function renderSlotCard(slot, fighterId) {
   moves.innerHTML = `
     <div class="move-item"><strong>[${jKey} / ${kKey} / ${upKey}+${kKey}] Võ tay không</strong><span>Đấm 3 nhịp, Đá 2 nhịp, Nhảy phi cước & Đá xoay</span></div>
     <div class="move-item"><strong>[${downKey}+${jKey} / ${downKey}+${kKey}] Đánh dưới</strong><span>Đấm thấp & Quét trụ ngã sàn (phá đỡ đứng)</span></div>
-    <div class="move-item"><strong>[↓→ + ${jKey}] Skill 1: ${f.moves.special1.name}</strong><span>Tổ hợp chưởng (hoặc ←→+${jKey}) · ${f.moves.special1.rageCost} Nộ</span></div>
-    <div class="move-item"><strong>[↓→ + ${kKey}] Skill 2: ${f.moves.special2.name}</strong><span>Tổ hợp chưởng (hoặc ←→+${kKey}) · ${f.moves.special2.rageCost} Nộ</span></div>
+    <div class="move-item"><strong>[↓→ + ${jKey}] Skill 1: ${f.moves.special1.name}</strong>${skillDetails(f.moves.special1, `Hoặc ←→+${jKey} · `)}</div>
+    <div class="move-item"><strong>[↓→ + ${kKey}] Skill 2: ${f.moves.special2.name}</strong>${skillDetails(f.moves.special2, `Hoặc ←→+${kKey} · `)}</div>
   `;
 }
 

@@ -1,5 +1,8 @@
 import {
   DT,
+  COMEBACK_HP_RATIO,
+  COMEBACK_DAMAGE_BONUS,
+  PASSIVE_RAGE_PER_SECOND,
   DASH_SPEED,
   FLOOR_Y,
   GRAVITY,
@@ -14,8 +17,8 @@ import {
   FighterState,
   MatchPhase,
   emptyInput,
-} from './constants.js?v=rooms1';
-import { getFighterConfig } from './fighters.js?v=queue1';
+} from './constants.js?v=style1';
+import { getFighterConfig } from './fighters.js?v=style1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)
@@ -46,6 +49,7 @@ function createFighter(slot, fighterId, x, facing) {
     vy: 0,
     facing,
     hp: MAX_HP,
+    comebackActive: false,
     delayedHp: MAX_HP,
     rage: 25,
     state: FighterState.IDLE,
@@ -233,7 +237,9 @@ export class FightingEngine {
     this.roundTimer = Math.max(0, this.roundTimer - DT);
 
     for (const f of [this.fighters.p1, this.fighters.p2]) {
-      f.rage = Math.min(MAX_RAGE, f.rage + 4.5 * DT);
+      f.rage = Math.min(MAX_RAGE, f.rage + PASSIVE_RAGE_PER_SECOND * DT);
+      // Chốt ngưỡng trước khi xét hai đòn trúng cùng tick để P1 và P2 hưởng lợi như nhau.
+      f.comebackActive = f.hp > 0 && f.hp < MAX_HP * COMEBACK_HP_RATIO;
     }
 
     const { p1, p2 } = this.fighters;
@@ -401,11 +407,14 @@ export class FightingEngine {
     }
     f.stateTime += DT;
 
-    // Xử lý bắn burst liên thanh
+    // Bắn phát đầu sau nhịp báo chiêu. Nếu trúng đòn trước khi bắn, lượt bắn bị hủy.
     if (f.burstRemaining > 0 && f.activeSpecial) {
       f.burstTimer -= DT;
       if (f.burstTimer <= 1e-8) {
-        this.spawnProjectile(f, f.activeSpecial, events);
+        const spec = f.activeSpecial;
+        const firstShot = Boolean(spec.startup) && f.burstRemaining === spec.burstCount;
+        if (firstShot) events.push({ type: 'special_release', slot: f.slot, sfx: spec.sfx });
+        this.spawnProjectile(f, spec, events, !firstShot);
         f.burstRemaining -= 1;
         f.burstTimer = f.activeSpecial.burstInterval;
       }
@@ -627,7 +636,7 @@ export class FightingEngine {
     const spec = index === 1 ? cfg.moves.special1 : cfg.moves.special2;
     f.state = index === 1 ? FighterState.SPECIAL_1 : FighterState.SPECIAL_2;
     f.stateTime = 0;
-    f.stateDuration = spec.burstCount > 1 ? 0.52 : (spec.trajectory === 'blast' ? 0.56 : 0.44);
+    f.stateDuration = spec.duration ?? (spec.burstCount > 1 ? 0.52 : (spec.trajectory === 'blast' ? 0.56 : 0.44));
     f.vx = 0;
     f.rage = Math.max(0, f.rage - spec.rageCost);
     f.activeSpecial = spec;
@@ -639,10 +648,16 @@ export class FightingEngine {
       slot: f.slot,
       fighterId: f.fighterId,
       skillIndex: index,
+      windup: spec.startup || 0,
       style: spec.projectileStyle,
       sfx: spec.sfx,
     });
 
+    if (spec.startup) {
+      f.burstRemaining = spec.burstCount;
+      f.burstTimer = spec.startup;
+      return;
+    }
     this.spawnProjectile(f, spec, events);
     if (spec.burstCount > 1) {
       f.burstRemaining = spec.burstCount - 1;
@@ -650,7 +665,7 @@ export class FightingEngine {
     }
   }
 
-  spawnProjectile(f, spec, events) {
+  spawnProjectile(f, spec, events, playPop = true) {
     const traj = spec.trajectory || 'linear';
     const isLob = traj === 'lob';
     const isLow = traj === 'low';
@@ -688,7 +703,7 @@ export class FightingEngine {
       life: spec.projectileLife ?? (isBlast ? 0.36 : isWhip ? 0.95 : 1.75),
     });
 
-    if (spec.burstCount > 1 || isWhip) {
+    if (playPop && (spec.burstCount > 1 || isWhip)) {
       events.push({ type: 'projectile_pop', slot: f.slot, sfx: spec.sfx });
     }
   }
@@ -821,8 +836,8 @@ export class FightingEngine {
       const chipDmg = Math.max(1, damage * 0.2);
       defender.hp = Math.max(1, defender.hp - chipDmg);
       defender.vx = direction * Math.abs(knockback) * 0.42;
-      attacker.rage = Math.min(MAX_RAGE, attacker.rage + 6);
-      defender.rage = Math.min(MAX_RAGE, defender.rage + 10);
+      attacker.rage = Math.min(MAX_RAGE, attacker.rage + 4);
+      defender.rage = Math.min(MAX_RAGE, defender.rage + 7);
       this.hitstopTicks = Math.max(this.hitstopTicks, 1);
       this.effects.push({
         id: this.nextId++,
@@ -837,6 +852,8 @@ export class FightingEngine {
       return;
     }
 
+    // Chỉ đòn trúng mới hưởng sát thương gỡ thế. Sát thương xuyên đỡ vẫn tính như trước.
+    if (attacker.comebackActive) damage = Math.round(damage * (1 + COMEBACK_DAMAGE_BONUS) * 100) / 100;
     defender.hp = Math.max(0, defender.hp - damage);
     defender.hitFlash = 0.13;
     defender.command = null;
@@ -863,8 +880,8 @@ export class FightingEngine {
 
     attacker.comboCount += 1;
     attacker.comboResetTimer = 1.65;
-    attacker.rage = Math.min(MAX_RAGE, attacker.rage + (knockdown ? 14 : 9));
-    defender.rage = Math.min(MAX_RAGE, defender.rage + (knockdown ? 15 : 10));
+    attacker.rage = Math.min(MAX_RAGE, attacker.rage + (knockdown ? 10 : 6));
+    defender.rage = Math.min(MAX_RAGE, defender.rage + (knockdown ? 11 : 7));
 
     this.effects.push({
       id: this.nextId++,
@@ -965,7 +982,7 @@ export class FightingEngine {
 
       const hitX = Math.abs(p.x - defender.x) <= p.radius + 36;
       const hitY = p.y + p.radius >= defTopY && p.y - p.radius <= defBottomY;
-      const canHit = hitX && hitY && defender.invulnTimer <= 0 && !p.hasHit;
+      const canHit = hitX && hitY && defender.invulnTimer <= 0 && !p.hasHit && !p.returning;
 
       if (canHit) {
         const hitLevel =
@@ -1112,6 +1129,7 @@ export class FightingEngine {
       y: Math.round(f.y),
       facing: f.facing,
       hp: Math.round(f.hp),
+      comebackActive: f.hp > 0 && f.hp < MAX_HP * COMEBACK_HP_RATIO,
       delayedHp: Number(f.delayedHp.toFixed(1)),
       rage: Math.floor(f.rage),
       state: f.state,
