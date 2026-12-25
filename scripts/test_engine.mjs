@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
+import { DT, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine } from '../shared/engine.js';
 import { FIGHTER_LIST } from '../shared/fighters.js';
 
@@ -232,6 +232,43 @@ console.log('10) Chiêu cảm ứng tuân thủ Nộ, trạng thái trên không
   assert.equal(m.fighters.p1.state, FighterState.PUNCH_1);
   stepFrames(m, 4);
   assert.equal(m.fighters.p1.state, FighterState.SPECIAL_2);
+}
+
+console.log('11) Giữ hướng chéo khi đang hồi đòn, tự nhảy một lần khi được phép');
+{
+  const m = duel('linh', 'hoang', 520);
+  stepFrames(m, 1, { kick: true });
+  const firstX = m.fighters.p1.x;
+  const held = { up: true, right: true };
+  const events = stepFrames(m, 84, held);
+  assert.equal(events.filter(e => e.type === 'jump' && e.slot === 'p1').length, 1);
+  assert.ok(m.fighters.p1.x > firstX);
+  stepFrames(m, 1);
+  const jump = stepFrames(m, 1, { up: true, left: true });
+  assert.ok(jump.some(e => e.type === 'jump'));
+  assert.ok(m.fighters.p1.vx < 0);
+}
+
+console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick và tạo tia riêng');
+{
+  const m = duel('dat', 'hoang', 125);
+  const hit = stepFrames(m, 1, { special2: true });
+  assert.ok(hit.some(e => e.type === 'hit' && e.isHeavy));
+  assert.ok(m.effects.some(e => e.kind === 'heavy_spark'));
+  const time = m.roundTimer;
+  const x = m.fighters.p2.x;
+  stepFrames(m, 4);
+  assert.equal(m.roundTimer, time);
+  assert.equal(m.fighters.p2.x, x);
+  stepFrames(m, 1);
+  assert.equal(m.roundTimer, time - DT);
+  assert.ok(m.fighters.p2.x > x);
+
+  const guarded = duel('dat', 'hoang', 125);
+  const block = stepFrames(guarded, 1, { special2: true }, { guard: true });
+  assert.ok(block.some(e => e.type === 'block'));
+  assert.ok(guarded.effects.some(e => e.kind === 'block_spark'));
+  assert.equal(guarded.hitstopTicks, 1);
 }
 
 console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

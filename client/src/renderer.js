@@ -1,7 +1,7 @@
 import { FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=rooms1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js';
-import { PixelRig } from './pixel-rig.js';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=linh1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=linh1';
+import { PixelRig } from './pixel-rig.js?v=impact1';
 
 export class GameRenderer {
   constructor(canvas) {
@@ -45,7 +45,8 @@ export class GameRenderer {
     if (!state) return;
     const ctx = this.ctx;
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'medium';
 
     ctx.save();
     if (!this.reduceMotion && state.shakeTimer > 0 && state.shakeIntensity > 0) {
@@ -82,8 +83,8 @@ export class GameRenderer {
       this.drawFighter(ctx, f, isMirror, state.phase, nowSec);
     }
 
-    for (const ef of state.effects) this.drawEffect(ctx, ef);
     for (const proj of state.projectiles) this.drawProjectile(ctx, proj, nowSec);
+    for (const ef of state.effects) this.drawEffect(ctx, ef);
 
     if (state.phase === MatchPhase.FINISH_CUTSCENE && state.cutscene) {
       this.drawCutscene(ctx, state.cutscene, nowSec);
@@ -158,7 +159,7 @@ export class GameRenderer {
       ctx.globalAlpha = 0.72 + 0.28 * Math.cos(f.hitFlash * 56);
     }
 
-    // Phóng lưới 112x112 lên 280x280 (x2.5 sắc cạnh không nhòe)
+    // Giữ nguyên kích thước nhân vật trong sàn đấu khi nâng độ phân giải sprite.
     ctx.drawImage(frameCanvas, -140, -270, 280, 280);
     ctx.globalAlpha = 1;
 
@@ -369,25 +370,44 @@ export class GameRenderer {
       ctx.fillStyle = ef.label.includes('LOW') ? '#38bdf8' : '#facc15';
       ctx.fillText(ef.label, 0, 0);
     } else {
-      const r = (ef.kind === 'heavy_spark' ? 54 : 34) * (0.4 + progress * 0.9);
+      const blocked = ef.kind === 'block_spark';
+      const heavy = ef.kind === 'heavy_spark';
+      const strength = heavy ? 66 : 41;
+      const radius = strength * (0.42 + progress * 0.9);
+      const tint = blocked ? '#66e3ff' : heavy ? '#ff7135' : '#ffd66b';
       ctx.globalAlpha = Math.max(0, 1 - progress);
-      ctx.fillStyle =
-        ef.kind === 'block_spark'
-          ? '#38bdf8'
-          : ef.kind === 'heavy_spark'
-            ? '#ff5722'
-            : '#fde047';
-      for (let i = 0; i < 8; i += 1) {
-        ctx.rotate(Math.PI / 4);
-        ctx.fillRect(r * 0.25, -4, r * 0.75, 8);
+      ctx.scale(ef.facing || 1, 1);
+
+      // Vòng xanh báo đỡ. Đòn trúng có lõi sáng và tia sắc hướng theo lực đánh.
+      if (blocked || heavy) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, (blocked ? 0.6 : 1) * radius, radius * 0.9, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = tint;
+        ctx.lineWidth = (blocked ? 5 : 3) * (1 - progress * 0.7);
+        ctx.stroke();
       }
-      // Giọt mồ hôi bắn văng khi trúng đòn thật
-      if (ef.kind !== 'block_spark') {
-        ctx.fillStyle = '#e0f2fe';
-        for (let i = 0; i < 3; i += 1) {
-          ctx.fillRect((ef.facing || 1) * (18 + progress * 48 + i * 8), -12 - i * 10 + progress * 22, 5, 5);
-        }
+
+      const rays = blocked ? 5 : heavy ? 9 : 7;
+      for (let i = 0; i < rays; i += 1) {
+        const angle = i * Math.PI * 2 / rays + (ef.id % 5) * 0.13;
+        const length = radius * (0.72 + (i % 3) * 0.24);
+        const width = (heavy ? 9 : 5) * (1 - progress * 0.7);
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(length, 0);
+        ctx.lineTo(radius * 0.24, -width);
+        ctx.lineTo(radius * 0.10, 0);
+        ctx.lineTo(radius * 0.24, width);
+        ctx.closePath();
+        ctx.fillStyle = tint;
+        ctx.fill();
+        ctx.restore();
       }
+      ctx.fillStyle = blocked ? '#e9faff' : '#fff3d0';
+      ctx.beginPath();
+      ctx.arc(0, 0, (heavy ? 16 : 10) * (1 - progress * 0.8), 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }

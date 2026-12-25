@@ -124,7 +124,7 @@ html, body {
 @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 .stage-frame { position: relative; width: 100%; max-width: calc((100vh - 76px) * 16 / 9); flex-shrink: 0; aspect-ratio: 16 / 9; background: #000; border: 3px solid #334155; box-shadow: 0 12px 45px rgba(0,0,0,.8); overflow: hidden; }
 #screen-match.tv-mode .stage-frame { max-width: min(100vw, calc(100vh * 16 / 9)); border: none; }
-#game-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#game-canvas { width: 100%; height: 100%; display: block; }
 .crt-overlay { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0, rgba(0,0,0,.16) 2px, transparent 2px, transparent 4px); }
 .match-over-panel { position: absolute; inset: 0; background: rgba(6,10,20,.58); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 34px; gap: 10px; z-index: 10; }
 #pause-panel { justify-content: center; padding: 0; }

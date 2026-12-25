@@ -64,7 +64,12 @@ export class SoundEngine {
   milkWave() { this.playTone(280, 0.22, 'sawtooth', 0.07, 110); this.playNoise(0.18, 0.08); }
   lotusCast() { this.playTone(523, 0.18, 'triangle', 0.1, 784); this.playTone(659, 0.22, 'sine', 0.08, 1046, 0.05); }
   bobaPop() { this.playTone(320, 0.06, 'sine', 0.11, 760); }
-  block() { this.playTone(900, 0.07, 'square', 0.07, 650); }
+  block() {
+    // Tiếng chạm cứng, cao và gọn để phân biệt với tiếng đòn đánh trúng.
+    this.playTone(1280, 0.065, 'triangle', 0.13, 630);
+    this.playTone(2040, 0.035, 'sine', 0.085, 940);
+    this.playNoise(0.025, 0.055);
+  }
   buddhaGong() { this.playTone(196, 1.4, 'sine', 0.18, 192); this.playTone(392, 1.1, 'triangle', 0.08, 385); }
   censorBeep() {
     this.playTone(1000, 0.18, 'square', 0.11, 1000, 0.72);
@@ -80,11 +85,12 @@ export class SoundEngine {
   drawGong() { this.playTone(300, 0.26, 'triangle', 0.12, 220); this.playTone(220, 0.42, 'sawtooth', 0.09, 140, 0.18); }
   hit(isHeavy = false) {
     if (isHeavy) {
-      this.playTone(150, 0.18, 'sawtooth', 0.13, 52);
-      this.playNoise(0.14, 0.12);
+      this.playTone(145, 0.15, 'triangle', 0.20, 48);
+      this.playTone(410, 0.044, 'triangle', 0.095, 130);
+      this.playNoise(0.095, 0.13);
     } else {
-      this.playTone(240, 0.08, 'square', 0.08, 90);
-      this.playNoise(0.06, 0.07);
+      this.playTone(235, 0.075, 'triangle', 0.15, 84);
+      this.playNoise(0.044, 0.09);
     }
   }
   koFanfare() { this.playTone(220, 0.28, 'sawtooth', 0.11, 110); this.playTone(165, 0.45, 'sawtooth', 0.12, 65, 0.2); }

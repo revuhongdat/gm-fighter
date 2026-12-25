@@ -20,14 +20,17 @@ const FIGHTER_LOOKS = {
   thuy:  { skin: '#f0c098', shirt: '#d88c38', shirt2: '#a46220', collar: '#fdf2d8', pants: '#283048', shoe: '#f8fafc', sole: '#f59e0b', broad: 0, accent: '#ffbd59' },
 };
 
-const W = 112;
-const H = 112;
+// Giữ tọa độ tạo dáng cũ, vẽ mỗi chiều ở mật độ gấp đôi.
+const SCALE = 2;
+const W = 112 * SCALE;
+const H = 112 * SCALE;
+const MAX_CACHED_POSES = 144;
 const OUTLINE_RGB = [18, 14, 28];
 
 /**
  * Hệ thống tạo sprite cơ thể võ thuật Pixel Art 32-bit CPS-2 đa khớp trong bộ nhớ.
- * Mỗi pose được vẽ trên lưới 112x112, tự động quét viền mực đen 1px đồng bộ với nét viền đầu,
- * gắn đầu thật (head_idle.png / head_hurt.png), rồi cache lại để render 60/120Hz cực mượt.
+ * Mỗi pose được vẽ trên canvas 224×224, có viền mực riêng cho thân,
+ * gắn đầu thật (head_idle.png / head_hurt.png), rồi lưu vào cache dùng lại khi render.
  */
 export class PixelRig {
   constructor() {
@@ -44,16 +47,23 @@ export class PixelRig {
   }
 
   /**
-   * Trả về canvas 112x112 đã nướng sẵn cho (fighterId, state, stateTime, kdStage, nowSec).
+   * Trả về canvas 224×224 đã dựng sẵn cho (fighterId, state, stateTime, kdStage, nowSec).
    */
   getFrame(fighterId, f, headIdle, headHurt, nowSec) {
     const { poseKey, cfg } = this.selectPose(fighterId, f, nowSec);
     const cacheKey = `${fighterId}:${poseKey}:${headIdle ? 1 : 0}:${headHurt ? 1 : 0}`;
-    if (this.cache.has(cacheKey)) return this.cache.get(cacheKey);
+    const cached = this.cache.get(cacheKey);
+    if (cached) {
+      this.cache.delete(cacheKey);
+      this.cache.set(cacheKey, cached);
+      return cached;
+    }
 
     const look = FIGHTER_LOOKS[fighterId] || FIGHTER_LOOKS.dat;
     const headImg = cfg.hurtHead ? (headHurt || headIdle) : (headIdle || headHurt);
     const canvas = this.bakePose(look, cfg, headImg);
+    // Giới hạn bộ nhớ canvas khi đổi qua nhiều nhân vật trên điện thoại.
+    if (this.cache.size >= MAX_CACHED_POSES) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(cacheKey, canvas);
     return canvas;
   }
@@ -414,12 +424,14 @@ export class PixelRig {
     out.width = W;
     out.height = H;
     const octx = out.getContext('2d');
-    octx.imageSmoothingEnabled = false;
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
 
     const c = this.wctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, W, H);
     c.save();
+    c.scale(SCALE, SCALE);
 
     if (cfg.wholeRotate) {
       c.translate(56, cfg.hipY);
@@ -524,7 +536,7 @@ export class PixelRig {
 
     c.restore();
 
-    // 6. Quét ImageData thêm viền mực pixel #120e1c dày 1px quanh toàn bộ cơ thể
+    // 6. Giữ viền mực mảnh ở độ phân giải mới.
     const id = c.getImageData(0, 0, W, H);
     const d = id.data;
     const copy = new Uint8ClampedArray(d);
@@ -541,7 +553,7 @@ export class PixelRig {
             d[idx] = OUTLINE_RGB[0];
             d[idx + 1] = OUTLINE_RGB[1];
             d[idx + 2] = OUTLINE_RGB[2];
-            d[idx + 3] = 255;
+            d[idx + 3] = 235;
           }
         }
       }
@@ -551,6 +563,7 @@ export class PixelRig {
     // 7. Gắn đầu thật (head_idle.png / head_hurt.png) xoay theo góc cổ
     if (headImg) {
       octx.save();
+      octx.scale(SCALE, SCALE);
       if (cfg.wholeRotate) {
         octx.translate(56, cfg.hipY);
         octx.rotate(cfg.wholeRotate);
@@ -560,7 +573,7 @@ export class PixelRig {
       const neckY = Math.round(shY - Math.cos(lean) * 3);
       octx.translate(neckX, neckY);
       octx.rotate((cfg.headTilt || 0) + lean * 0.35);
-      // Tỉ lệ ~36x36 trên lưới 112x112 (tương ứng ~90px trên màn hình 280px)
+      // Vẽ trực tiếp từ ảnh đầu 96×96 để giữ chi tiết khuôn mặt.
       const scale = 0.42;
       const hw = Math.round(96 * scale);
       const hh = Math.round(96 * scale);

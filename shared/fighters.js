@@ -302,16 +302,18 @@ export const FIGHTERS = {
 
   linh: buildFighter({
     id: 'linh', name: 'Linh', role: 'Designer', title: 'Phù Thuỷ Bảng Màu',
-    color: '#ff746e', prop: 'Bút vẽ & Lon sơn', pet: 'Mèo Tam Thể',
-    stats: { speed: 396, reach: 162, punchDamage: 5, kickDamage: 9 },
+    color: '#ff746e', prop: 'Pen Tool & Bảng màu', pet: 'Mèo Tam Thể',
+    stats: { speed: 396, reach: 166, punchDamage: 5.5, kickDamage: 9 },
     special1: {
-      name: 'Dải Màu RGB', projectileStyle: 'brush', trajectory: 'linear',
-      damage: 5.2, burstCount: 3, burstInterval: 0.11, projectileSpeed: 780, projectileRadius: 17,
-      knockback: 145, hitstun: 0.19, knockdown: false, sfx: 'send',
+      // Một nét bút nhanh để ép từ xa. Đối thủ vẫn có thể cúi né hoặc đỡ.
+      name: 'Pen Tool', projectileStyle: 'pen_tool', trajectory: 'linear',
+      damage: 17, projectileSpeed: 1020, projectileRadius: 21,
+      knockback: 175, hitstun: 0.24, knockdown: false, sfx: 'send',
     },
     special2: {
-      name: 'Tạt Lon Sơn', projectileStyle: 'paint_can_lob', trajectory: 'lob',
-      damage: 16, projectileSpeed: 485, projectileRadius: 26, sfx: 'slam',
+      // Bão Màu rơi từ trên xuống và quật ngã, cần nhắm theo đường cong.
+      name: 'Bão Màu', projectileStyle: 'color_storm', trajectory: 'lob',
+      damage: 20, projectileSpeed: 530, projectileRadius: 40, sfx: 'slam',
     },
     finishHim: {
       name: 'FINAL CỦA FINAL!', cutsceneStyle: 'brush',
@@ -320,8 +322,8 @@ export const FIGHTERS = {
     quotes: {
       intro: 'Cho mình xin thêm chút màu nhé!',
       win: 'Đẹp rồi, xuất file thôi!',
-      special1: 'Chỉnh lại palette!',
-      special2: 'Tạt màu cho rực!',
+      special1: 'Kéo nét chuẩn nào!',
+      special2: 'Bão Màu!',
     },
   }),
 

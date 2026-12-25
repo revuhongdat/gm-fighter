@@ -15,7 +15,7 @@ import {
   MatchPhase,
   emptyInput,
 } from './constants.js?v=rooms1';
-import { getFighterConfig } from './fighters.js';
+import { getFighterConfig } from './fighters.js?v=linh1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)
@@ -57,6 +57,7 @@ function createFighter(slot, fighterId, x, facing) {
     comboCount: 0,
     comboResetTimer: 0,
     command: null,
+    jumpUsed: false,
     motionHistory: [],
     activeSpecial: null,
     dashCooldown: 0,
@@ -104,7 +105,7 @@ export class FightingEngine {
     this.phase = MatchPhase.INTRO;
     this.phaseTimer = 1.9;
     this.roundTimer = ROUND_TIME;
-    this.hitstopTimer = 0;
+    this.hitstopTicks = 0;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
     this.bannerText = `ROUND ${this.round}`;
@@ -140,6 +141,10 @@ export class FightingEngine {
     };
     this.tick += 1;
 
+    // Một lần giữ hướng lên chỉ nhảy một lần, kể cả khi phải chờ hết khựng hoặc hết đòn.
+    if (!inputs.p1.up) this.fighters.p1.jumpUsed = false;
+    if (!inputs.p2.up) this.fighters.p2.jumpUsed = false;
+
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - DT);
     for (const f of [this.fighters.p1, this.fighters.p2]) {
       if (f.delayedHp > f.hp) f.delayedHp = Math.max(f.hp, f.delayedHp - 38 * DT);
@@ -173,8 +178,8 @@ export class FightingEngine {
       this.bufferCommand(this.fighters.p2, inputs.p2);
     }
 
-    if (this.hitstopTimer > 0) {
-      this.hitstopTimer = Math.max(0, this.hitstopTimer - DT);
+    if (this.hitstopTicks > 0) {
+      this.hitstopTicks -= 1;
       this.savePrevInputs(inputs);
       return events;
     }
@@ -462,11 +467,13 @@ export class FightingEngine {
       } else if (input.guard) {
         f.state = input.down ? FighterState.GUARD_LOW : FighterState.GUARD_HIGH;
         f.vx = 0;
-      } else if (key === 'up' && f.y >= FLOOR_Y - 1) {
+      } else if ((key === 'up' || (input.up && !f.jumpUsed)) && f.y >= FLOOR_Y - 1) {
+        f.jumpUsed = true;
         f.state = FighterState.JUMP;
         f.stateTime = 0;
         f.vy = JUMP_VEL;
-        f.vx = moveDir * cfg.stats.speed;
+        const jumpDir = moveDir || (key === 'up' ? command.dir : 0);
+        f.vx = jumpDir * cfg.stats.speed;
         events.push({ type: 'jump', slot: f.slot });
       } else if (input.down) {
         f.state = FighterState.CROUCH;
@@ -816,12 +823,13 @@ export class FightingEngine {
       defender.vx = direction * Math.abs(knockback) * 0.42;
       attacker.rage = Math.min(MAX_RAGE, attacker.rage + 6);
       defender.rage = Math.min(MAX_RAGE, defender.rage + 10);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.04);
+      this.hitstopTicks = Math.max(this.hitstopTicks, 1);
       this.effects.push({
         id: this.nextId++,
         kind: 'block_spark',
         x: hitX,
         y: hitY,
+        facing: direction,
         life: 0.2,
         maxLife: 0.2,
       });
@@ -885,7 +893,8 @@ export class FightingEngine {
       this.setQuote(defender, q, 1.05);
     }
 
-    this.hitstopTimer = Math.max(this.hitstopTimer, knockdown ? 0.08 : 0.045);
+    // Khựng 4 tick khi quật ngã, 2 tick khi đánh thường. Luồng nhận lệnh vẫn chạy trong lúc khựng.
+    this.hitstopTicks = Math.max(this.hitstopTicks, knockdown ? 4 : 2);
     const shakeTime = knockdown ? 0.22 : 0.09;
     if (shakeTime >= this.shakeTimer) {
       this.shakeTimer = shakeTime;
@@ -1125,7 +1134,7 @@ export class FightingEngine {
 
 export function computeAIInput(engine, aiSlot = 'p2') {
   const input = emptyInput();
-  if (engine.phase !== MatchPhase.FIGHT || engine.hitstopTimer > 0) return input;
+  if (engine.phase !== MatchPhase.FIGHT || engine.hitstopTicks > 0) return input;
 
   const me = engine.fighters[aiSlot];
   const opp = engine.fighters[aiSlot === 'p1' ? 'p2' : 'p1'];

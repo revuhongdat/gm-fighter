@@ -1,4 +1,4 @@
-import { FIGHTER_LIST } from '/shared/fighters.js';
+import { FIGHTER_LIST } from '/shared/fighters.js?v=linh1';
 import { STAGE_WIDTH } from '/shared/constants.js';
 
 const TAU = 2 * Math.PI;
@@ -106,10 +106,17 @@ function emblem(style) {
       rect(15, 2, 3, 8, 0, '#451a03');
       for (const [bx, by] of [[13,24],[17,24],[15,21],[19,21]]) disc(bx, by, 1.8, '#1c1008', null);
       break;
-    case 'paint_can_lob':
-      rect(7, 8, 18, 20, 3, '#cbd5e1');
-      rect(7, 10, 18, 7, 0, '#ff746e', null);
-      rect(10, 6, 12, 4, 1, '#38bdf8', null);
+    case 'pen_tool':
+      path([3, 12, 20, 5, 30, 16, 20, 27, 3, 20], '#f4f8ff');
+      disc(18, 16, 3.5, INK, null);
+      rect(4, 14.5, 14, 3, 0.5, INK, null);
+      break;
+    case 'color_storm':
+      disc(16, 16, 10, '#fff3c7');
+      for (let i = 0; i < RGB.length; i += 1) {
+        const a = i * TAU / RGB.length;
+        disc(16 + Math.cos(a) * 8, 16 + Math.sin(a) * 8, 5, RGB[i]);
+      }
       break;
     case 'laptop_spin':
       rect(4, 11, 24, 14, 2, '#cbd5e1');
@@ -255,8 +262,33 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
     ctx.stroke();
   }
 
+  // Đường Bézier và các điểm neo cho Pen Tool, vòng sơn xoáy cho Bão Màu.
+  if (p.style === 'pen_tool') {
+    ctx.strokeStyle = '#71f6ff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-r * 3.9, r * 0.55);
+    ctx.bezierCurveTo(-r * 2.7, -r, -r * 1.2, r * 0.55, r * 0.1, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#fffefa';
+    ctx.fillRect(-r * 3.9 - 3, r * 0.55 - 3, 6, 6);
+    ctx.fillRect(-r * 1.55 - 3, -3, 6, 6);
+  }
+  if (p.style === 'color_storm') {
+    ctx.lineCap = 'round';
+    ctx.rotate(nowSec * 9 + p.id);
+    for (let i = 0; i < RGB.length; i += 1) {
+      const a = TAU * i / RGB.length;
+      ctx.strokeStyle = RGB[i];
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.04, r * 0.59, a, 0.2, 2.9);
+      ctx.stroke();
+    }
+  }
+
   // Vệt đuôi tốc độ
-  if (p.trajectory !== 'lob') {
+  if (p.trajectory !== 'lob' && p.style !== 'pen_tool') {
     for (let i = -1; i <= 1; i += 1) {
       const len = r * (1.8 - Math.abs(i) * 0.5);
       ctx.fillStyle = p.style === 'brush' ? RGB[i + 1] : i ? color : WHITE;
@@ -273,7 +305,6 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
     p.style === 'laptop_spin' ||
     p.style === 'boba_cup_lob' ||
     p.style === 'kettle_throw' ||
-    p.style === 'paint_can_lob' ||
     p.style === 'pink_phone_lob' ||
     p.style === 'calculator_lob' ||
     p.style === 'cube';
