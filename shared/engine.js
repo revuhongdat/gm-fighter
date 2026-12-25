@@ -15,7 +15,7 @@ import {
   MatchPhase,
   emptyInput,
 } from './constants.js?v=rooms1';
-import { getFighterConfig } from './fighters.js?v=linh1';
+import { getFighterConfig } from './fighters.js?v=queue1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)
@@ -685,7 +685,7 @@ export class FightingEngine {
       hitstun: spec.hitstun,
       knockdown: Boolean(spec.knockdown),
       facing: f.facing,
-      life: isBlast ? 0.36 : isWhip ? 0.95 : 1.75,
+      life: spec.projectileLife ?? (isBlast ? 0.36 : isWhip ? 0.95 : 1.75),
     });
 
     if (spec.burstCount > 1 || isWhip) {

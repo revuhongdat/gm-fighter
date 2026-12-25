@@ -1,6 +1,6 @@
 import { FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=rooms1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=linh1';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=linh1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=queue1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=queue1';
 import { PixelRig } from './pixel-rig.js?v=impact1';
 
 export class GameRenderer {

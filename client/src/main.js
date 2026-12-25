@@ -1,11 +1,11 @@
 import { DT, MatchPhase } from '/shared/constants.js';
 import { blendFrames, NetworkFrames } from './motion.js';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=impact1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=linh1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=queue1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=queue1';
 import { SoundEngine } from './audio.js?v=impact1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=impact1';
-import { TouchControls, touchLayout } from './touch.js?v=linh1';
+import { GameRenderer } from './renderer.js?v=queue1';
+import { TouchControls, touchLayout } from './touch.js?v=queue1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -20,6 +20,10 @@ const appState = {
   p2Pick: 'hoang',
   pickTurn: 'p1',
   ready: false,
+  hostName: '',
+  openSlots: 0,
+  queueCount: 0,
+  queuePosition: 0,
   aiInRoom: false,
   spectatorCount: 0,
   roomPlayers: { p1: null, p2: null },
@@ -111,8 +115,10 @@ const net = new NetworkClient((msg) => {
     appState.roomCode = msg.code;
     appState.mySlot = msg.slot;
     appState.ready = false;
+    appState.queuePosition = 0;
+    appState.netFrames = new NetworkFrames(3);
+    stopRenderLoop();
     appState.mode = msg.role === 'spectator' ? 'spectator' : 'online';
-    if (msg.autoSpectator) showError('select-error', 'Phòng đã đủ 2 người đánh — bạn đang xem ở chế độ TV!');
     if (appState.mode === 'spectator') enterMatchScreen(true);
     else { showScreen('select'); renderSelectScreen(); }
     return;
@@ -120,6 +126,9 @@ const net = new NetworkClient((msg) => {
   if (msg.type === 'room_update') {
     if (msg.code !== appState.roomCode) return;
     appState.spectatorCount = msg.spectatorCount || 0;
+    appState.hostName = msg.hostName || '';
+    appState.openSlots = msg.openSlots || 0;
+    appState.queueCount = msg.queueCount || 0;
     appState.aiInRoom = Boolean(msg.aiOpponent);
     appState.roomPlayers = msg.players;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
@@ -135,6 +144,12 @@ const net = new NetworkClient((msg) => {
       }
     }
     if (screens.select.classList.contains('active')) renderSelectScreen();
+    if (appState.showedResult) updateResultActions();
+    return;
+  }
+  if (msg.type === 'queue_status') {
+    appState.queuePosition = msg.position;
+    updateRoomBadges();
     return;
   }
   if (msg.type === 'match_started') {
@@ -172,10 +187,18 @@ function updateRoomBadges() {
   document.getElementById('btn-copy-room').classList.toggle('hidden', !showRoom);
   if (showRoom) {
     document.getElementById('lobby-room-code').textContent = appState.roomCode;
+    document.getElementById('lobby-room-summary').textContent =
+      [appState.hostName, `${appState.openSlots} chỗ trống`, appState.queueCount ? `${appState.queueCount} chờ` : '']
+        .filter(Boolean).join(' · ');
     document.getElementById('lobby-spec-count').textContent = appState.spectatorCount;
     document.getElementById('tv-room-code').textContent = `PHÒNG ${appState.roomCode}`;
     document.getElementById('tv-spec-count').textContent = appState.spectatorCount;
   }
+  const queueButton = document.getElementById('btn-tv-queue');
+  queueButton.classList.toggle('hidden', appState.mode !== 'spectator');
+  queueButton.textContent = appState.queuePosition
+    ? `Rời hàng (#${appState.queuePosition})`
+    : 'Vào hàng chờ';
   tvBadge.classList.toggle('hidden', !(appState.mode === 'spectator' || (appState.mode === 'online' && screens.match.classList.contains('active'))));
 }
 
@@ -341,10 +364,18 @@ function syncMatchUI(state) {
   const cfg = getFighterConfig(winner.fighterId);
   document.getElementById('match-over-title').textContent = `${cfg.name.toUpperCase()} CHIẾN THẮNG!`;
   document.getElementById('match-over-quote').textContent = `"${cfg.quotes.win}"`;
-  const isSpec = appState.mode === 'spectator';
-  document.getElementById('btn-rematch').classList.toggle('hidden', isSpec);
-  document.getElementById('btn-back-lobby').classList.toggle('hidden', isSpec);
+  updateResultActions();
   document.getElementById('match-over-panel').classList.remove('hidden');
+}
+
+function updateResultActions() {
+  const isSpec = appState.mode === 'spectator';
+  const hasQueue = appState.mode === 'online' && appState.queueCount > 0;
+  const guestWaiting = hasQueue && appState.mySlot !== 'p1';
+  const rematch = document.getElementById('btn-rematch');
+  rematch.textContent = hasQueue ? 'TRẬN KẾ TIẾP' : 'ĐẤU LẠI';
+  rematch.classList.toggle('hidden', isSpec || guestWaiting);
+  document.getElementById('btn-back-lobby').classList.toggle('hidden', isSpec || hasQueue);
 }
 
 function startRenderLoop() {
@@ -535,13 +566,17 @@ async function refreshRooms() {
   try {
     const res = await fetch('/api/rooms', { cache: 'no-store' });
     if (!res.ok) throw new Error('Không tải được danh sách phòng');
-    const { codes } = await res.json();
-    list.textContent = codes.length ? '' : 'Chưa có phòng nào đang chờ.';
-    for (const code of codes) {
+    const { rooms } = await res.json();
+    list.textContent = rooms.length ? '' : 'Chưa có phòng nào đang chờ.';
+    for (const { code, hostName, openSlots, readyCount } of rooms) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'ghost-btn';
-      btn.textContent = code;
+      btn.className = 'ghost-btn room-entry';
+      const heading = document.createElement('strong');
+      heading.textContent = `${code} · ${hostName}`;
+      const info = document.createElement('span');
+      info.textContent = `${openSlots} chỗ trống · ${readyCount}/2 sẵn sàng`;
+      btn.append(heading, info);
       btn.setAttribute('aria-label', 'Vào phòng ' + code);
       btn.addEventListener('click', () => {
         roomInput.value = code;
@@ -594,6 +629,9 @@ document.getElementById('btn-start-match').addEventListener('click', () => {
   sound.unlock();
   if (appState.mode === 'online') net.send({ type: 'start_match' });
   else startLocalMatch();
+});
+document.getElementById('btn-tv-queue').addEventListener('click', () => {
+  net.send({ type: appState.queuePosition ? 'leave_queue' : 'join_queue' });
 });
 document.getElementById('btn-rematch').addEventListener('click', () => {
   sound.unlock();

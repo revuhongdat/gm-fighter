@@ -271,4 +271,16 @@ console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick v�
   assert.equal(guarded.hitstopTicks, 1);
 }
 
+console.log('13) Trân Châu bắn 3 viên, có tầm giới hạn và cúi né được');
+for (const [distance, crouch, shouldHit] of [[350, false, true], [350, true, false], [680, false, false]]) {
+  const m = duel('thanh', 'dat', distance);
+  const defense = crouch ? { down: true } : {};
+  stepFrames(m, 1, {}, defense);
+  const events = stepFrames(m, 1, { special1: true }, defense);
+  events.push(...stepFrames(m, 100, {}, defense));
+  assert.equal(events.filter(e => e.type === 'projectile_pop').length, 3);
+  assert.equal(events.some(e => e.type === 'hit'), shouldHit);
+  assert.equal(m.projectiles.length, 0);
+}
+
 console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

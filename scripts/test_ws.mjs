@@ -83,6 +83,20 @@ for (const [slot, index] of [['p1', 2], ['p2', 1]]) {
 console.log('TV nhận đúng chiêu khi P1 và P2 chạm nhanh.');
 
 if (process.argv.includes('--full')) {
+  const rotate = process.argv.includes('--queue');
+  const extra = rotate ? await connectClient() : null;
+  if (rotate) {
+    extra.ws.send(JSON.stringify({ type: 'join_room', role: 'spectator', code: roomCode, name: 'Người xem 2' }));
+    await waitFor(extra, m => m.type === 'joined' && m.role === 'spectator');
+    tv.ws.send(JSON.stringify({ type: 'join_queue' }));
+    await waitFor(tv, m => m.type === 'queue_status' && m.position === 1);
+    extra.ws.send(JSON.stringify({ type: 'join_queue' }));
+    await waitFor(extra, m => m.type === 'queue_status' && m.position === 2);
+    tv.ws.send(JSON.stringify({ type: 'leave_queue' }));
+    const first = await waitFor(extra, m => m.type === 'queue_status' && m.position === 1);
+    tv.ws.send(JSON.stringify({ type: 'join_queue' }));
+    await waitFor(tv, m => m.type === 'queue_status' && m.position === 2 && m.receivedAt >= first.receivedAt);
+  }
   const attack = (data) => {
     const { state } = JSON.parse(data.toString());
     if (state?.phase !== 'FIGHT') return;
@@ -102,8 +116,21 @@ if (process.argv.includes('--full')) {
   assert.equal(tv.msgs.filter((m) => m.state?.phase === 'MATCH_OVER').length, 1);
   tv.msgs.length = 0; // Chỉ xét INTRO mới sau yêu cầu tái đấu.
   p1.ws.send(JSON.stringify({ type: 'rematch' }));
-  await waitFor(tv, (m) => m.state?.phase === 'INTRO' && m.state.round === 1);
-  console.log('Kết thúc BO3 & Rematch TV PASS!');
+  if (rotate) {
+    await waitFor(extra, m => m.type === 'joined' && m.slot === 'p2');
+    await waitFor(p2, m => m.type === 'joined' && m.role === 'spectator');
+    const lobby = await waitFor(tv, m => m.type === 'room_update' && !m.inMatch && m.players.p2?.name === 'Người xem 2');
+    assert.equal(lobby.hostName, 'Đạt Test');
+    assert.equal(lobby.players.p2.ready, false);
+    assert.equal(lobby.queueCount, 1);
+    await waitFor(tv, m => m.type === 'queue_status' && m.position === 1);
+    extra.ws.close();
+    await waitFor(tv, m => m.type === 'joined' && m.slot === 'p2');
+    console.log('Hàng chờ chuyển lượt FIFO, giữ chủ phòng và lấp chỗ khi có người rời.');
+  } else {
+    await waitFor(tv, (m) => m.state?.phase === 'INTRO' && m.state.round === 1);
+    console.log('Kết thúc BO3 & Rematch TV PASS!');
+  }
 }
 
 p1.ws.close(); p2.ws.close(); tv.ws.close();

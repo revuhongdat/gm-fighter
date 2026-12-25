@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=impact1" />
+  <link rel="stylesheet" href="/style.css?v=queue1" />
   <link rel="stylesheet" href="/mobile-lobby.css" />
   <link rel="stylesheet" href="/touch.css?v=rooms1" />
 </head>
@@ -69,6 +69,7 @@
           <div id="lobby-room-badge" class="room-badge hidden">
             <span>PHÒNG:</span>
             <strong id="lobby-room-code">----</strong>
+            <span id="lobby-room-summary" class="lobby-room-summary"></span>
             <span class="spec-pill">👁 <b id="lobby-spec-count">0</b> khán giả</span>
           </div>
         </div>
@@ -173,6 +174,7 @@
         </div>
         <div class="toolbar-btns">
           <button id="btn-pause" class="tool-btn hidden">Ⅱ Dừng<span class="keyboard-tip"> (P)</span></button>
+          <button id="btn-tv-queue" class="tool-btn queue-btn hidden">Vào hàng chờ</button>
           <button id="btn-toggle-bgm" class="tool-btn">🔊 Nhạc</button>
           <button id="btn-toggle-sfx" class="tool-btn">🔔 SFX</button>
           <button id="btn-toggle-crt" class="tool-btn">📺 CRT</button>
@@ -182,6 +184,6 @@
       </div>
     </section>
   </div>
-  <script type="module" src="/src/main.js?v=impact1"></script>
+  <script type="module" src="/src/main.js?v=queue1"></script>
 </body>
 </html>

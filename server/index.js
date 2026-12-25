@@ -37,15 +37,20 @@ function getLanUrls() {
   return urls;
 }
 
-// Chỉ công bố mã các phòng còn chỗ và đang đợi đối thủ.
+// Hiển thị phòng còn chỗ, kèm tên chủ phòng và số người đã sẵn sàng.
 app.get('/api/rooms', (_req, res) => {
-  const codes = [];
+  const available = [];
   for (const room of rooms.values()) {
     if (room.inMatch || room.aiOpponent || !room.players.p1 || room.players.p2) continue;
-    codes.push(room.code);
-    if (codes.length >= 30) break;
+    available.push({
+      code: room.code,
+      hostName: room.players.p1.name,
+      openSlots: 1,
+      readyCount: Number(room.players.p1.ready),
+    });
+    if (available.length >= 30) break;
   }
-  res.set('Cache-Control', 'no-store').json({ codes });
+  res.set('Cache-Control', 'no-store').json({ codes: available.map(room => room.code), rooms: available });
 });
 
 app.get('/api/server-info', (_req, res) => {
@@ -88,6 +93,9 @@ function serializeRoomLobby(room) {
     inMatch: room.inMatch,
     aiOpponent: room.aiOpponent,
     spectatorCount: room.spectators.size,
+    hostName: room.players.p1?.name || '',
+    openSlots: room.inMatch ? 0 : Number(!room.players.p1) + Number(!room.players.p2 && !room.aiOpponent),
+    queueCount: room.queue.size,
     players: {
       p1: room.players.p1
         ? { name: room.players.p1.name, fighterId: room.players.p1.fighterId, ready: room.players.p1.ready, isAI: false }
@@ -99,6 +107,53 @@ function serializeRoomLobby(room) {
           : null,
     },
   };
+}
+
+function publishLobby(room) {
+  broadcastRoom(room, serializeRoomLobby(room));
+  let position = 0;
+  for (const viewer of room.spectators) {
+    if (!room.queue.has(viewer)) sendJson(viewer, { type: 'queue_status', position: 0 });
+  }
+  for (const viewer of room.queue) sendJson(viewer, { type: 'queue_status', position: ++position });
+}
+
+function assignSeat(room, ws, slot, player) {
+  room.players[slot] = { ...player, ws, ready: false };
+  room.spectators.delete(ws);
+  room.queue.delete(ws);
+  ws._gymoMeta = { code: room.code, role: 'player', slot };
+  sendJson(ws, { type: 'joined', code: room.code, role: 'player', slot });
+}
+
+function seatNextViewer(room) {
+  if (room.inMatch || room.players.p2 || room.aiOpponent) return;
+  for (const ws of room.queue) {
+    room.queue.delete(ws);
+    if (ws.readyState !== 1 || !room.spectators.has(ws)) continue;
+    const slot = room.players.p1 ? 'p2' : 'p1';
+    assignSeat(room, ws, slot, { name: ws._gymoMeta.name, fighterId: 'hoang' });
+    if (slot === 'p2') break;
+  }
+}
+
+// P1 giữ phòng. Khi có người chờ, nhường P2 (hoặc ghế CPU) ở trận kế tiếp.
+function returnToLobby(room) {
+  stopRoomLoop(room);
+  if (room.players.p1) room.players.p1.ready = false;
+  if (room.players.p2) room.players.p2.ready = false;
+  if (room.queue.size && room.players.p1) {
+    const guest = room.players.p2;
+    if (guest) {
+      room.spectators.add(guest.ws);
+      guest.ws._gymoMeta = { code: room.code, role: 'spectator', slot: null, name: guest.name };
+      sendJson(guest.ws, { type: 'joined', code: room.code, role: 'spectator', slot: null });
+      room.players.p2 = null;
+    }
+    room.aiOpponent = false;
+    seatNextViewer(room);
+  }
+  publishLobby(room);
 }
 
 function stopRoomLoop(room) {
@@ -126,7 +181,7 @@ function startRoomMatch(room) {
     p2Name: room.aiOpponent ? 'CPU GYMO' : room.players.p2?.name || 'P2',
     spectatorCount: room.spectators.size,
   });
-  broadcastRoom(room, serializeRoomLobby(room));
+  publishLobby(room);
 
   let nextTick = performance.now() + TICK_MS;
   const loop = () => {
@@ -165,20 +220,32 @@ function detachClient(ws) {
   if (!meta) return;
   const room = rooms.get(meta.code);
   if (!room) return;
-  if (meta.role === 'spectator') room.spectators.delete(ws);
-  else if (meta.slot && room.players[meta.slot]?.ws === ws) {
+  if (meta.role === 'spectator') {
+    room.spectators.delete(ws);
+    room.queue.delete(ws);
+  } else if (meta.slot && room.players[meta.slot]?.ws === ws) {
     room.players[meta.slot] = null;
-    if (room.inMatch) {
-      stopRoomLoop(room);
+    const wasPlaying = room.inMatch;
+    stopRoomLoop(room);
+    if (room.players.p1) room.players.p1.ready = false;
+    if (meta.slot === 'p1') {
+      room.aiOpponent = false;
+      const guest = room.players.p2;
+      if (guest) {
+        room.players.p2 = null;
+        assignSeat(room, guest.ws, 'p1', guest);
+      }
+    } else if (wasPlaying && room.queue.size === 0) {
       broadcastRoom(room, { type: 'opponent_left', slot: meta.slot });
     }
+    seatNextViewer(room);
   }
   ws._gymoMeta = null;
   if (!room.players.p1 && !room.players.p2 && room.spectators.size === 0) {
     stopRoomLoop(room);
     rooms.delete(room.code);
   } else {
-    broadcastRoom(room, serializeRoomLobby(room));
+    publishLobby(room);
   }
 }
 
@@ -199,21 +266,21 @@ wss.on('connection', (ws) => {
       const code = generateRoomCode();
       const role = msg.role === 'spectator' ? 'spectator' : 'player';
       const room = {
-        code, players: { p1: null, p2: null }, spectators: new Set(),
+        code, players: { p1: null, p2: null }, spectators: new Set(), queue: new Set(),
         inMatch: false, aiOpponent: false, aiFighterId: 'hoang',
         engine: null, inputs: { p1: emptyInput(), p2: emptyInput() }, timer: null,
       };
       rooms.set(code, room);
       if (role === 'spectator') {
         room.spectators.add(ws);
-        ws._gymoMeta = { code, role: 'spectator', slot: null };
+        ws._gymoMeta = { code, role: 'spectator', slot: null, name: (msg.name?.trim() || 'Khán giả').slice(0, 20) };
         sendJson(ws, { type: 'joined', code, role: 'spectator', slot: null });
       } else {
         room.players.p1 = { ws, name: (msg.name || 'Người chơi 1').slice(0, 20), fighterId: getFighterConfig(msg.fighterId || 'dat').id, ready: false };
         ws._gymoMeta = { code, role: 'player', slot: 'p1' };
         sendJson(ws, { type: 'joined', code, role: 'player', slot: 'p1' });
       }
-      broadcastRoom(room, serializeRoomLobby(room));
+      publishLobby(room);
       return;
     }
 
@@ -225,7 +292,7 @@ wss.on('connection', (ws) => {
       detachClient(ws);
       if (msg.role === 'spectator') {
         room.spectators.add(ws);
-        ws._gymoMeta = { code, role: 'spectator', slot: null };
+        ws._gymoMeta = { code, role: 'spectator', slot: null, name: (msg.name?.trim() || 'Khán giả').slice(0, 20) };
         sendJson(ws, { type: 'joined', code, role: 'spectator', slot: null });
       } else if (!room.players.p1) {
         room.players.p1 = { ws, name: (msg.name || 'Người chơi 1').slice(0, 20), fighterId: getFighterConfig(msg.fighterId || 'dat').id, ready: false };
@@ -237,10 +304,10 @@ wss.on('connection', (ws) => {
         sendJson(ws, { type: 'joined', code, role: 'player', slot: 'p2' });
       } else {
         room.spectators.add(ws);
-        ws._gymoMeta = { code, role: 'spectator', slot: null };
+        ws._gymoMeta = { code, role: 'spectator', slot: null, name: (msg.name?.trim() || 'Khán giả').slice(0, 20) };
         sendJson(ws, { type: 'joined', code, role: 'spectator', slot: null, autoSpectator: true });
       }
-      broadcastRoom(room, serializeRoomLobby(room));
+      publishLobby(room);
       if (room.inMatch && room.engine) {
         sendJson(ws, {
           type: 'match_started', code: room.code,
@@ -260,25 +327,33 @@ wss.on('connection', (ws) => {
     const room = rooms.get(meta.code);
     if (!room) return;
 
-    if (msg.type === 'select_fighter' && meta.role === 'player' && !room.inMatch && room.players[meta.slot]) {
+    if (msg.type === 'join_queue' && meta.role === 'spectator') {
+      room.queue.add(ws);
+      seatNextViewer(room);
+      publishLobby(room);
+    } else if (msg.type === 'leave_queue' && meta.role === 'spectator') {
+      room.queue.delete(ws);
+      publishLobby(room);
+    } else if (msg.type === 'select_fighter' && meta.role === 'player' && !room.inMatch && room.players[meta.slot]) {
       room.players[meta.slot].fighterId = getFighterConfig(msg.fighterId).id;
-      broadcastRoom(room, serializeRoomLobby(room));
+      publishLobby(room);
     } else if (msg.type === 'toggle_ai_opponent' && meta.slot === 'p1' && !room.inMatch) {
       if (msg.enabled && room.players.p2) {
         sendJson(ws, { type: 'error', message: 'Đã có người chơi thứ hai trong phòng!' });
         return;
       }
       room.aiOpponent = Boolean(msg.enabled);
+      if (!room.aiOpponent) seatNextViewer(room);
       if (room.aiOpponent) room.aiFighterId = FIGHTER_LIST.find((f) => f.id !== room.players.p1.fighterId)?.id || 'hoang';
-      broadcastRoom(room, serializeRoomLobby(room));
+      publishLobby(room);
     } else if (msg.type === 'select_cpu' && meta.slot === 'p1' && room.aiOpponent && !room.inMatch) {
       if (typeof msg.fighterId === 'string' && Object.hasOwn(FIGHTERS, msg.fighterId)) {
         room.aiFighterId = msg.fighterId;
-        broadcastRoom(room, serializeRoomLobby(room));
+        publishLobby(room);
       }
     } else if (msg.type === 'toggle_ready' && meta.role === 'player' && room.players[meta.slot]) {
       room.players[meta.slot].ready = Boolean(msg.ready);
-      broadcastRoom(room, serializeRoomLobby(room));
+      publishLobby(room);
     } else if (msg.type === 'start_match' && meta.role === 'player' && !room.inMatch) {
       if (room.players.p1 && (room.aiOpponent || room.players.p2)) startRoomMatch(room);
       else sendJson(ws, { type: 'error', message: 'Cần đủ P1 & P2 (hoặc bật Đấu AI) để bắt đầu!' });
@@ -292,12 +367,12 @@ wss.on('connection', (ws) => {
       if (queue.length >= 4) queue.shift();
       queue.push(input);
     } else if (msg.type === 'rematch' && meta.role === 'player' && room.inMatch && room.engine?.phase === MatchPhase.MATCH_OVER) {
-      startRoomMatch(room);
-    } else if (msg.type === 'back_to_lobby' && meta.role === 'player') {
-      stopRoomLoop(room);
-      if (room.players.p1) room.players.p1.ready = false;
-      if (room.players.p2) room.players.p2.ready = false;
-      broadcastRoom(room, serializeRoomLobby(room));
+      if (room.queue.size) {
+        if (meta.slot === 'p1') returnToLobby(room);
+      } else startRoomMatch(room);
+    } else if (msg.type === 'back_to_lobby' && meta.role === 'player' &&
+        (!room.inMatch || room.engine?.phase === MatchPhase.MATCH_OVER)) {
+      if (!room.queue.size || meta.slot === 'p1') returnToLobby(room);
     }
   });
   ws.on('close', () => detachClient(ws));

@@ -125,7 +125,7 @@ export const FIGHTERS = {
     stats: { speed: 405, reach: 156, punchDamage: 5.5, kickDamage: 9, superDamage: 42 },
     special1: {
       name: 'Đại Bác Trân Châu', projectileStyle: 'boba_gatling', trajectory: 'linear',
-      damage: 4.2, burstCount: 4, burstInterval: 0.09, projectileSpeed: 840, projectileRadius: 14,
+      damage: 5, burstCount: 3, burstInterval: 0.10, projectileSpeed: 720, projectileRadius: 14, projectileLife: 0.62,
       knockback: 110, hitstun: 0.16, knockdown: false, sfx: 'boba_pop',
     },
     special2: {
