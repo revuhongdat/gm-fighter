@@ -64,6 +64,8 @@ function createFighter(slot, fighterId, x, facing) {
     attackHit: false,
     hitConfirmed: false, // Đòn cận chiến hiện tại đã trúng, không phải bị đỡ
     launches: 0,         // Số lần bị hất tung trong combo đang chịu
+    blockTicks: 0,       // Số khung còn bị giữ thế đỡ
+    throwSafeTicks: 0,   // Số khung chưa vật được sau khi hết bị giữ
     comboCount: 0,
     comboResetTimer: 0,
     command: null,
@@ -436,6 +438,16 @@ export class FightingEngine {
         f.burstRemaining -= 1;
         f.burstTimer = f.activeSpecial.burstInterval;
       }
+    }
+
+    if (f.throwSafeTicks > 0) f.throwSafeTicks -= 1;
+    // Đang bị giữ thế đỡ: chỉ đổi được đỡ cao/thấp và vẫn tự đỡ dù đã nhả nút.
+    if (f.blockTicks > 0) {
+      f.blockTicks -= 1;
+      if (f.blockTicks === 0) f.throwSafeTicks = 6;
+      f.state = input.down ? FighterState.GUARD_LOW : FighterState.GUARD_HIGH;
+      this.updateFighterPhysics(f);
+      return;
     }
 
     // 1. Vật lý Ngã Sàn 4 giai đoạn
@@ -864,6 +876,8 @@ export class FightingEngine {
       const chipDmg = Math.max(1, damage * 0.2);
       defender.hp = Math.max(1, defender.hp - chipDmg);
       defender.vx = direction * Math.abs(knockback) * 0.42;
+      defender.blockTicks = knockdown ? COMBAT.blockstunTicks.heavy : COMBAT.blockstunTicks.light;
+      defender.command = null;
       attacker.rage = Math.min(MAX_RAGE, attacker.rage + 4);
       defender.rage = Math.min(MAX_RAGE, defender.rage + 7);
       this.hitstopTicks = Math.max(this.hitstopTicks, COMBAT.hitstopTicks.block);
@@ -893,6 +907,7 @@ export class FightingEngine {
     if (knockout) knockdown = true;
     defender.hitFlash = 0.13;
     defender.command = null;
+    defender.blockTicks = 0;
     defender.burstRemaining = 0;
 
     if (knockdown) {

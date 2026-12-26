@@ -241,6 +241,82 @@ test('move đúng loại', () => {
   }
 });
 
+console.log('Giữ thế đỡ');
+
+test('giữ thế đỡ theo loại đòn', () => {
+  const light = duel();
+  nextBlock(light, { punch: true }, { guard: true });
+  assert.equal(light.fighters.p2.blockTicks, 10);
+  const heavy = duel();
+  nextBlock(heavy, { down: true, kick: true }, { guard: true, down: true });
+  assert.equal(heavy.fighters.p2.blockTicks, 12);
+});
+
+test('giữ đúng số khung rồi mới cử động được', () => {
+  const m = duel();
+  const { p2 } = m.fighters;
+  nextBlock(m, { punch: true }, { guard: true });
+  run(m, 3 + 9, {}, { right: true });
+  assert.equal(p2.state, S.GUARD_HIGH);
+  run(m, 2, {}, { right: true });
+  assert.equal(p2.state, S.WALK);
+});
+
+test('đổi thế trong lúc bị giữ', () => {
+  const m = duel();
+  nextBlock(m, { punch: true }, { guard: true });
+  run(m, 5, {}, { guard: true, down: true });
+  assert.ok(m.fighters.p2.blockTicks > 0);
+  assert.equal(m.fighters.p2.state, S.GUARD_LOW);
+});
+
+test('nhả nút vẫn đỡ', () => {
+  const m = duel();
+  const { p1, p2 } = m.fighters;
+  nextBlock(m, { punch: true }, { guard: true });
+  p2.blockTicks = 40;
+  const events = [];
+  for (let i = 0; i < 40 && !events.some((e) => e.type === 'block' || e.type === 'hit'); i += 1) {
+    events.push(...run(m, 1, press(i, 4, 'punch')));
+  }
+  assert.equal(p1.state, S.PUNCH_2);
+  assert.deepEqual(events.filter((e) => e.type === 'block' || e.type === 'hit').map((e) => e.type), ['block']);
+});
+
+test('không đánh, nhảy, lướt được khi bị giữ', () => {
+  for (const input of [{ punch: true }, { up: true }, { guard: true, right: true }, { kick: true }]) {
+    const m = duel();
+    const { p2 } = m.fighters;
+    nextBlock(m, { punch: true }, { guard: true });
+    p2.blockTicks = 30;
+    for (let i = 0; i < 25; i += 1) {
+      run(m, 1, {}, i % 2 ? input : {});
+      assert.ok(p2.state === S.GUARD_HIGH || p2.state === S.GUARD_LOW, `${Object.keys(input)} → ${p2.state}`);
+    }
+  }
+});
+
+test('trúng đòn phá đỡ thì hết bị giữ', () => {
+  const m = duel();
+  nextBlock(m, { punch: true }, { guard: true });
+  until(m, () => m.fighters.p1.state === S.IDLE, {}, { guard: true });
+  m.fighters.p2.blockTicks = 30;
+  nextHit(m, { down: true, punch: true }, { guard: true });
+  assert.equal(m.fighters.p2.blockTicks, 0);
+});
+
+test('quét bị đỡ thì bị phản', () => {
+  const m = duel();
+  const { p1, p2 } = m.fighters;
+  nextBlock(m, { down: true, kick: true }, { guard: true, down: true });
+  until(m, () => p2.blockTicks === 0, {}, { guard: true, down: true });
+  assert.equal(p1.state, S.LOW_SWEEP);
+  for (let i = 0; ; i += 1) {
+    assert.ok(i < 30 && p1.state === S.LOW_SWEEP, 'Đạt đã hồi trước khi bị phản');
+    if (hits(run(m, 1, {}, { punch: true })).length) break;
+  }
+});
+
 if (failures.length) {
   console.log(`\n❌ ${failures.length} test combat chưa qua: ${failures.join(', ')}`);
   process.exit(1);
