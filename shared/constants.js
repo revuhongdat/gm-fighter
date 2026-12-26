@@ -50,6 +50,16 @@ export const COMBAT = {
   chainOnHit: 0.17,   // Giây sớm nhất để nối J-J-J và K-K khi đòn trước đã trúng
   hitstopTicks: { light: 5, heavy: 9, block: 3, ko: 24 },
   blockstunTicks: { light: 10, heavy: 12 }, // Bị giữ thế đỡ, không tính lúc khựng
+  throw: {
+    damage: 16,
+    range: 125,
+    startupTicks: 5,  // Khung đòn vật có hiệu lực
+    duration: 0.45,
+    knockback: 260,
+    safeTicks: 6,     // Số khung chưa vật được đối thủ sau khi hết bị giữ thế đỡ
+    inputTicks: 3,    // Đỡ và Đấm được bấm lệch nhau tối đa chừng này khung
+    breakSpeed: 520,  // Vận tốc bật ra khi hai bên cùng vật
+  },
 };
 
 // Trạng thái nhân vật (Võ thuật tay không + Đánh dưới + Nhảy đá các kiểu + 2 Skill + Ngã sàn 4 pha)
@@ -61,6 +71,7 @@ export const FighterState = {
   GUARD_HIGH: 'GUARD_HIGH',
   GUARD_LOW: 'GUARD_LOW',
   DASH: 'DASH',
+  THROW: 'THROW',
   PUNCH_1: 'PUNCH_1',
   PUNCH_2: 'PUNCH_2',
   PUNCH_3: 'PUNCH_3',

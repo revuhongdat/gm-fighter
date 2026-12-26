@@ -271,6 +271,10 @@ export class FightingEngine {
       if (hit2) {
         this.applyHit(p2, p1, hit2, events);
       }
+      // Xét vật sau đòn đánh: người vừa trúng đòn không còn ở thế vật, nên đánh thắng vật.
+      this.tryThrow(p1, p2, events);
+      this.tryThrow(p2, p1, events);
+      for (const f of [p1, p2]) if (f.throwSafeTicks > 0) f.throwSafeTicks -= 1;
       this.updateProjectiles(events);
     }
 
@@ -331,11 +335,16 @@ export class FightingEngine {
     const special1 = (onGround && pressed('special1')) || (hasMotion && pressed('punch'));
     const special2 = (onGround && pressed('special2')) || (hasMotion && pressed('kick'));
 
+    const justBufferedPunch =
+      f.command?.key === 'punch' && INPUT_BUFFER_TICKS - f.command.ticks <= COMBAT.throw.inputTicks;
+
     let key = null;
     if (special1 && f.rage >= cfg.moves.special1.rageCost) {
       key = 'special1';
     } else if (special2 && f.rage >= cfg.moves.special2.rageCost) {
       key = 'special2';
+    } else if (onGround && input.guard && (pressed('punch') || (pressed('guard') && justBufferedPunch))) {
+      key = 'throw';
     } else if (input.guard && dir && (pressed('guard') || pressed('left') || pressed('right'))) {
       key = 'dash';
     } else if (pressed('punch')) {
@@ -440,11 +449,11 @@ export class FightingEngine {
       }
     }
 
-    if (f.throwSafeTicks > 0) f.throwSafeTicks -= 1;
     // Đang bị giữ thế đỡ: chỉ đổi được đỡ cao/thấp và vẫn tự đỡ dù đã nhả nút.
     if (f.blockTicks > 0) {
       f.blockTicks -= 1;
-      if (f.blockTicks === 0) f.throwSafeTicks = 6;
+      // Cộng 1 vì bộ đếm còn bị trừ ngay cuối khung này.
+      if (f.blockTicks === 0) f.throwSafeTicks = COMBAT.throw.safeTicks + 1;
       f.state = input.down ? FighterState.GUARD_LOW : FighterState.GUARD_HIGH;
       this.updateFighterPhysics(f);
       return;
@@ -454,6 +463,18 @@ export class FightingEngine {
     if (f.state === FighterState.KNOCKDOWN) {
       this.updateKnockdown(f, events);
       return;
+    }
+
+    // 2. Bấm lệch vài khung: cú đấm hoặc lướt vừa bắt đầu được đổi thành vật.
+    if (f.stateTime <= COMBAT.throw.inputTicks * DT + 1e-8) {
+      const punchThenGuard = f.state === FighterState.PUNCH_1 && !f.attackHit && input.guard && !f.prevInput.guard;
+      if (punchThenGuard || (f.state === FighterState.DASH && key === 'throw')) {
+        if (f.state === FighterState.DASH) {
+          f.invulnTimer = 0;
+          f.dashCooldown = 0;
+        }
+        this.startThrow(f, events);
+      }
     }
 
     // 3. Special Cancel ngay sau đòn thường trên mặt đất
@@ -483,6 +504,8 @@ export class FightingEngine {
       } else if (key === 'special2' && f.rage >= cfg.moves.special2.rageCost) {
         f.motionHistory = [];
         this.startSpecial(f, cfg, 2, events);
+      } else if (key === 'throw') {
+        this.startThrow(f, events);
       } else if (key === 'dash' && f.dashCooldown <= 0) {
         f.state = FighterState.DASH;
         f.stateTime = 0;
@@ -558,6 +581,7 @@ export class FightingEngine {
         this.startAttack(f, FighterState.KICK_2, 0.38, cfg, events);
       } else if (
         f.state === FighterState.DASH ||
+        f.state === FighterState.THROW ||
         this.isAttackState(f.state) ||
         f.state === FighterState.SPECIAL_1 ||
         f.state === FighterState.SPECIAL_2 ||
@@ -662,6 +686,55 @@ export class FightingEngine {
       : 'punch_whoosh';
 
     events.push({ type: 'melee_swing', slot: f.slot, state, sfx });
+  }
+
+  startThrow(f, events) {
+    f.state = FighterState.THROW;
+    f.stateTime = 0;
+    f.stateDuration = COMBAT.throw.duration;
+    f.vx = 0;
+    f.attackHit = false; // Với đòn vật: đã qua khung có hiệu lực, dù trúng hay hụt
+    f.command = null;
+    events.push({ type: 'melee_swing', slot: f.slot, state: f.state, sfx: 'punch_whoosh' });
+  }
+
+  tryThrow(attacker, defender, events) {
+    const { startupTicks, range, damage, knockback, breakSpeed } = COMBAT.throw;
+    if (attacker.state !== FighterState.THROW || attacker.attackHit) return;
+    if (attacker.stateTime < startupTicks * DT - 1e-8) return;
+    attacker.attackHit = true;
+
+    const dx = (defender.x - attacker.x) * attacker.facing;
+    if (dx < -18 || dx > range || defender.y < FLOOR_Y - 1) return;
+    if (!this.isHittable(defender) || this.inCombo(defender)) return;
+    if (defender.blockTicks > 0 || defender.throwSafeTicks > 0) return;
+
+    if (defender.state === FighterState.THROW && !defender.attackHit) {
+      // Cả hai bật ra trong thế đỡ, để vận tốc không bị xoá ngay khi về đứng yên.
+      for (const [f, direction] of [[attacker, -attacker.facing], [defender, attacker.facing]]) {
+        f.state = FighterState.GUARD_HIGH;
+        f.stateTime = 0;
+        f.stateDuration = 0;
+        f.command = null;
+        f.blockTicks = COMBAT.blockstunTicks.light;
+        f.vx = direction * breakSpeed;
+      }
+      const x = (attacker.x + defender.x) * 0.5;
+      const y = defender.y - 120;
+      this.hitstopTicks = Math.max(this.hitstopTicks, COMBAT.hitstopTicks.block);
+      this.effects.push({ id: this.nextId++, kind: 'block_spark', x, y, facing: attacker.facing, life: 0.2, maxLife: 0.2 });
+      this.pushCallout('GỠ VẬT!', x, defender.y - 210);
+      events.push({ type: 'throw_break', x, y });
+      return;
+    }
+
+    if (this.canAct(defender.state)) defender.state = FighterState.IDLE; // Vật phá mọi thế đỡ
+    this.applyHit(attacker, defender, { damage, knockback, hitstun: 0, hitLevel: 'THROW', knockdown: true, move: 'throw' }, events);
+    this.pushCallout('VẬT!', defender.x, defender.y - 210);
+  }
+
+  pushCallout(label, x, y) {
+    this.effects.push({ id: this.nextId++, kind: 'callout', label, x, y, life: 0.55, maxLife: 0.55 });
   }
 
   startSpecial(f, cfg, index, events) {
@@ -944,15 +1017,7 @@ export class FightingEngine {
       maxLife: 0.25,
     });
     if (guardBroken) {
-      this.effects.push({
-        id: this.nextId++,
-        kind: 'callout',
-        label: guardBroken === 'LOW' ? 'LOW BREAK!' : 'OVERHEAD!',
-        x: defender.x,
-        y: defender.y - 210,
-        life: 0.55,
-        maxLife: 0.55,
-      });
+      this.pushCallout(guardBroken === 'LOW' ? 'LOW BREAK!' : 'OVERHEAD!', defender.x, defender.y - 210);
     }
 
     if (knockdown) {
