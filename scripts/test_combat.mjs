@@ -399,7 +399,7 @@ test('vật hụt rồi thì bị vật, không được tính là gỡ', () => 
 });
 
 test('thứ tự nút', () => {
-  for (const base of [{}, { right: true }]) {
+  for (const base of [{}, { right: true }, { down: true }]) {
     for (const tapped of [true, false]) {
       for (const [first, second] of [['punch', 'guard'], ['guard', 'punch']]) {
         for (const gap of [0, 1, 2, 3]) {
@@ -408,7 +408,7 @@ test('thứ tự nút', () => {
           run(m, 20, base);
           p2.x = p1.x + 200;
           p1.attackHit = true; // Cờ còn sót từ đòn trước không được làm hỏng cú vật.
-          const label = `${first}→${second} lệch ${gap}${base.right ? ', đang đi tới' : ''}`;
+          const label = `${first}→${second} lệch ${gap}${base.right ? ', đang đi tới' : base.down ? ', đang ngồi' : ''}`;
           const keepFirst = first === 'guard' || !tapped;
           if (gap) run(m, 1, { ...base, [first]: true });
           if (gap > 1) run(m, gap - 1, { ...base, [first]: keepFirst });
@@ -425,6 +425,29 @@ test('thứ tự nút', () => {
   run(held, 30, { guard: true });
   run(held, 1, THROW);
   assert.equal(held.fighters.p1.state, S.THROW);
+});
+
+test('lùi hoặc ngồi rồi áp vào: Đỡ + Đấm không được chỉ ra lướt', () => {
+  for (const before of [{ left: true }, { down: true }]) {
+    for (const [button, state] of [['punch', S.SPECIAL_1], ['kick', S.SPECIAL_2]]) {
+      for (const rage of [100, 0]) {
+        for (const gap of [0, 1, 2, 3]) {
+          const m = duel('dat', 'hoang', 200);
+          const { p1 } = m.fighters;
+          run(m, 6, before);
+          run(m, 4, { right: true });
+          p1.rage = rage;
+          const forward = { right: true, guard: true };
+          if (gap) run(m, gap, forward);
+          run(m, 1, { ...forward, [button]: true });
+          const label = `${Object.keys(before)[0]} → tới, ${button} lệch ${gap}, Nộ ${rage}`;
+          const expected = rage ? state : button === 'punch' ? S.THROW : S.DASH;
+          assert.equal(p1.state, expected, label);
+          if (expected !== S.DASH) assert.equal(p1.invulnTimer, 0, label);
+        }
+      }
+    }
+  }
 });
 
 test('bấm vật lúc đang hồi đòn thì ra vật khi hồi xong', () => {

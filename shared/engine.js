@@ -466,15 +466,21 @@ export class FightingEngine {
       return;
     }
 
-    // 2. Bấm lệch vài khung: cú đấm hoặc lướt vừa bắt đầu được đổi thành vật.
+    // 2. Bấm lệch vài khung: cú đấm vừa bắt đầu đổi thành vật, lướt vừa bắt đầu đổi thành vật hoặc chiêu.
     if (f.stateTime <= COMBAT.throw.inputTicks * DT + 1e-8) {
-      const punchThenGuard = f.state === FighterState.PUNCH_1 && !f.attackHit && input.guard && !f.prevInput.guard;
-      if (punchThenGuard || (f.state === FighterState.DASH && key === 'throw')) {
-        if (f.state === FighterState.DASH) {
-          f.invulnTimer = 0;
-          f.dashCooldown = 0;
-        }
+      const justPunched = f.state === FighterState.PUNCH_1 || f.state === FighterState.LOW_PUNCH;
+      if (justPunched && !f.attackHit && input.guard && !f.prevInput.guard) {
         this.startThrow(f, events);
+      } else if (f.state === FighterState.DASH && ['throw', 'special1', 'special2'].includes(key)) {
+        f.invulnTimer = 0;
+        f.dashCooldown = 0;
+        if (key === 'throw') {
+          this.startThrow(f, events);
+        } else {
+          f.command = null;
+          f.motionHistory = [];
+          this.startSpecial(f, cfg, key === 'special1' ? 1 : 2, events);
+        }
       }
     }
 
