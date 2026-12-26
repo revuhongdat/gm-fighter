@@ -6,6 +6,7 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, MatchPhase, TICK_RATE, emptyInput, isCpuLevel } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
+import { pickDialogue } from '../shared/dialogue.js';
 import { FIGHTERS, FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -172,7 +173,7 @@ function startRoomMatch(room) {
   const p2Id = room.aiOpponent ? room.aiFighterId : room.players.p2?.fighterId || 'hoang';
 
   stopRoomLoop(room);
-  room.engine = new FightingEngine(p1Id, p2Id);
+  room.engine = new FightingEngine(p1Id, p2Id, { dialogue: pickDialogue(p1Id, p2Id) });
   room.inMatch = true;
   room.inputs = { p1: emptyInput(), p2: emptyInput() };
   room.inputQueue = { p1: [], p2: [] };

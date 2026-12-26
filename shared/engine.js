@@ -22,12 +22,14 @@ import {
   MatchPhase,
   emptyInput,
   isCpuLevel,
-} from './constants.js?v=combat1';
-import { getFighterConfig } from './fighters.js?v=combat1';
+} from './constants.js?v=match1';
+import { getFighterConfig } from './fighters.js?v=match1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)
 const LOB_GRAVITY = 1850;
+const REPLY_DELAY_TICKS = 54;
+const DIALOGUE_SECONDS = 2.6;
 
 function normalizeInput(raw = {}) {
   const inp = { ...emptyInput(), ...raw };
@@ -99,7 +101,9 @@ function createFighter(slot, fighterId, x, facing) {
  *   - Ngã sàn 4 giai đoạn: LAUNCH -> BOUNCE -> LIE -> WAKEUP
  */
 export class FightingEngine {
-  constructor(p1FighterId = 'gam', p2FighterId = 'thanh') {
+  // dialogue: lời đối đáp mở màn từ pickDialogue(). Không có thì mỗi tướng dùng câu chào riêng.
+  constructor(p1FighterId = 'gam', p2FighterId = 'thanh', { dialogue = null } = {}) {
+    this.dialogue = dialogue;
     this.p1FighterId = getFighterConfig(p1FighterId).id;
     this.p2FighterId = getFighterConfig(p2FighterId).id;
     this.resetMatch(this.p1FighterId, this.p2FighterId);
@@ -135,12 +139,27 @@ export class FightingEngine {
     p1.roundsWon = this.p1Rounds;
     p2.roundsWon = this.p2Rounds;
     this.fighters = { p1, p2 };
-    this.pendingEvents = [
-      { type: 'round_intro', round: this.round },
-      { type: 'quote', slot: 'p1', text: getFighterConfig(p1.fighterId).quotes.intro },
-    ];
+    this.pendingEvents = [{ type: 'round_intro', round: this.round }];
+    this.pendingReply = null;
+    if (this.dialogue && this.round === 1) {
+      const { first, open, reply } = this.dialogue;
+      this.setQuote(this.fighters[first], open, DIALOGUE_SECONDS);
+      this.pendingReply = { slot: first === 'p1' ? 'p2' : 'p1', text: reply, ticks: REPLY_DELAY_TICKS };
+      this.pendingEvents.push({ type: 'quote', slot: first, text: open });
+      return;
+    }
     this.setQuote(p1, getFighterConfig(p1.fighterId).quotes.intro, 2.2);
     this.setQuote(p2, getFighterConfig(p2.fighterId).quotes.intro, 2.2);
+    this.pendingEvents.push({ type: 'quote', slot: 'p1', text: p1.quoteText });
+  }
+
+  updateReply(events) {
+    if (!this.pendingReply || --this.pendingReply.ticks > 0) return;
+    const { slot, text } = this.pendingReply;
+    this.pendingReply = null;
+    if (this.fighters[slot].quoteText) return; // Vừa trúng đòn và đang kêu
+    this.setQuote(this.fighters[slot], text, DIALOGUE_SECONDS);
+    events.push({ type: 'quote', slot, text });
   }
 
   setQuote(f, text, duration = 1.8) {
@@ -180,6 +199,8 @@ export class FightingEngine {
         if (f.afterImages[i].life <= 0) f.afterImages.splice(i, 1);
       }
     }
+
+    this.updateReply(events);
 
     for (let i = this.effects.length - 1; i >= 0; i -= 1) {
       this.effects[i].life -= DT;

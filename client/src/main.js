@@ -1,11 +1,12 @@
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=combat1';
-import { blendFrames, NetworkFrames } from './motion.js?v=combat1';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=combat1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=combat1';
-import { SoundEngine } from './audio.js?v=combat1';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=match1';
+import { blendFrames, NetworkFrames } from './motion.js?v=match1';
+import { pickDialogue } from '/shared/dialogue.js?v=match1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=match1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
+import { SoundEngine } from './audio.js?v=match1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=combat1';
-import { TouchControls, touchLayout } from './touch.js?v=combat1';
+import { GameRenderer } from './renderer.js?v=match1';
+import { TouchControls, touchLayout } from './touch.js?v=match1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -366,7 +367,9 @@ function enterMatchScreen(isTvMode) {
 }
 
 function startLocalMatch() {
-  appState.localEngine = new FightingEngine(appState.p1Pick, appState.p2Pick);
+  appState.localEngine = new FightingEngine(appState.p1Pick, appState.p2Pick, {
+    dialogue: pickDialogue(appState.p1Pick, appState.p2Pick),
+  });
   appState.netNames = {
     p1: appState.myName || 'P1',
     p2: appState.mode === 'ai' ? `CPU · ${CPU_LEVELS[appState.cpuLevel].label}` : 'P2',

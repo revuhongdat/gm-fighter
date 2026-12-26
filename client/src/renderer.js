@@ -1,7 +1,7 @@
-import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=combat1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=combat1';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=combat1';
-import { PixelRig } from './pixel-rig.js?v=combat1';
+import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=match1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=match1';
+import { PixelRig } from './pixel-rig.js?v=match1';
 
 const CALLOUT_COLORS = { 'LOW BREAK!': '#38bdf8', 'VẬT!': '#ff7135', 'GỠ VẬT!': '#66e3ff' };
 
@@ -96,9 +96,10 @@ export class GameRenderer {
       for (const f of [p1, p2]) {
         if (f.quoteText) {
           let quoteOffset = f.state === FighterState.CROUCH || f.state === FighterState.GUARD_LOW ? 215 : 285;
-          if (this.compact) {
-            quoteOffset += 16;
-            if (f === p2 && p1.quoteText && Math.abs(p1.x - p2.x) < 460) quoteOffset += 54;
+          if (this.compact) quoteOffset += 16;
+          // Hai người đứng gần thì xếp chồng, để câu mở và câu đáp không đè nhau.
+          if (f === p2 && p1.quoteText && Math.abs(p1.x - p2.x) < (this.compact ? 460 : 300)) {
+            quoteOffset += this.compact ? 54 : 44;
           }
           this.drawSpeechBubble(ctx, f.x, f.y - quoteOffset, f.quoteText);
         }

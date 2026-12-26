@@ -1,5 +1,5 @@
-import { MAX_RAGE } from '/shared/constants.js?v=combat1';
-import { getFighterConfig } from '/shared/fighters.js?v=combat1';
+import { MAX_RAGE } from '/shared/constants.js?v=match1';
+import { getFighterConfig } from '/shared/fighters.js?v=match1';
 
 export const touchLayout = matchMedia('(any-pointer: coarse), (max-width: 900px)');
 
