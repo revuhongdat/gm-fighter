@@ -23,6 +23,7 @@ import {
   emptyInput,
   isCpuLevel,
 } from './constants.js?v=match1';
+import { createStats, pickAwards, recordEvents } from './awards.js?v=match1';
 import { getFighterConfig } from './fighters.js?v=match1';
 
 const INPUT_BUFFER_TICKS = 6;
@@ -116,6 +117,8 @@ export class FightingEngine {
     this.winnerSlot = null;
     this.p1Rounds = 0;
     this.p2Rounds = 0;
+    this.stats = createStats(); // Cộng dồn cả trận, kể cả hiệp phải đấu lại
+    this.awards = null;
     this.startRound();
   }
 
@@ -168,6 +171,15 @@ export class FightingEngine {
   }
 
   step(rawInputs = {}) {
+    const events = this.advance(rawInputs);
+    recordEvents(this.stats, events, this.fighters);
+    if (this.phase === MatchPhase.MATCH_OVER && !this.awards) {
+      this.awards = pickAwards(this.stats, this.winnerSlot);
+    }
+    return events;
+  }
+
+  advance(rawInputs) {
     const events = this.pendingEvents.splice(0, this.pendingEvents.length);
     const inputs = {
       p1: normalizeInput(rawInputs.p1),
@@ -1251,6 +1263,7 @@ export class FightingEngine {
       roundTimer: Math.ceil(this.roundTimer),
       bannerText: this.bannerText,
       winnerSlot: this.winnerSlot,
+      awards: this.awards,
       shakeTimer: Number(this.shakeTimer.toFixed(3)),
       shakeIntensity: this.shakeIntensity,
       cutscene: null,

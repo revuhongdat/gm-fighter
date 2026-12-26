@@ -1,7 +1,8 @@
 // Phần quanh trận đấu: thoại theo cặp, danh hiệu, sàn đấu.
 import assert from 'node:assert/strict';
-import { emptyInput } from '../shared/constants.js';
-import { FightingEngine } from '../shared/engine.js';
+import { createStats, pickAwards, recordEvents } from '../shared/awards.js';
+import { MatchPhase, emptyInput } from '../shared/constants.js';
+import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 import { FIGHTER_LINES, pickDialogue } from '../shared/dialogue.js';
 
@@ -103,6 +104,119 @@ test('hiệp sau và trận không có thoại dùng câu chào riêng', () => {
     run(m, 60);
     assert.equal(m.fighters.p1.quoteText, introOf('dat'));
   }
+});
+
+console.log('Danh hiệu');
+
+// Danh hiệu của người thắng P1 khi có số liệu cho trước.
+function awardsFor(p1, p2 = {}, winner = 'p1') {
+  const stats = createStats();
+  Object.assign(stats.p1, p1);
+  Object.assign(stats.p2, p2);
+  return pickAwards(stats, winner);
+}
+
+test('đếm từ sự kiện', () => {
+  const stats = createStats();
+  const fighters = { p1: { hp: 300 }, p2: { hp: 0 } };
+  const moves = ['punch', 'kick', 'sweep', 'throw', 'projectile'];
+  recordEvents(stats, [
+    ...moves.map((move, i) => ({ type: 'hit', attackerSlot: 'p1', move, combo: i + 1 })),
+    { type: 'hit', attackerSlot: 'p1', move: 'punch', combo: 1 },
+    { type: 'block', slot: 'p2', move: 'punch' },
+    { type: 'jump', slot: 'p1' },
+    { type: 'ko', winnerSlot: 'p1', label: 'K.O.' },
+  ], fighters);
+  assert.deepEqual(stats.p1, {
+    punch: 2, kick: 1, sweep: 1, throw: 1, projectile: 1, block: 0, jump: 1, combo: 5,
+    lowestWinHp: 300, highestWinHp: 300,
+  });
+  assert.equal(stats.p2.block, 1);
+  assert.equal(stats.p2.lowestWinHp, null);
+  fighters.p1.hp = 12.4;
+  recordEvents(stats, [{ type: 'ko', winnerSlot: 'p1', label: 'K.O.' }], fighters);
+  assert.deepEqual([stats.p1.lowestWinHp, stats.p1.highestWinHp], [12.4, 300]);
+});
+
+test('đạt mốc mới có danh hiệu', () => {
+  assert.equal(awardsFor({ sweep: 4 }).p1.label, 'Nhân viên của tháng');
+  assert.deepEqual(awardsFor({ sweep: 5 }).p1, { id: 'sweep', label: 'Vua quét sàn', detail: 'Quét trúng 5 cú' });
+});
+
+test('mỗi mốc trong thiết kế', () => {
+  const rows = [
+    [{ throw: 2 }, 'Trùm vật', 'Vật trúng 2 lần'],
+    [{ block: 15 }, 'Thánh đỡ đòn', 'Đỡ được 15 đòn'],
+    [{ combo: 5 }, 'Vua combo', 'Combo dài nhất 5 đòn'],
+    [{ projectile: 14 }, 'Kho đạn văn phòng', 'Ném trúng 14 phát'],
+    [{ kick: 38 }, 'Chân dài công sở', 'Đá trúng 38 cú'],
+    [{ punch: 40 }, 'Tay nhanh hơn não', 'Đấm trúng 40 cú'],
+    [{ jump: 20 }, 'Chân lò xo', 'Nhảy 20 lần'],
+  ];
+  for (const [stats, label, detail] of rows) {
+    const { p1 } = awardsFor(stats);
+    assert.deepEqual([p1.label, p1.detail], [label, detail]);
+    const [[key, value]] = Object.entries(stats);
+    assert.equal(awardsFor({ [key]: value - 1 }).p1.label, 'Nhân viên của tháng', label);
+  }
+});
+
+test('lấy danh hiệu vượt mốc xa nhất', () => {
+  assert.equal(awardsFor({ sweep: 12, kick: 45 }).p1.label, 'Vua quét sàn');
+  assert.equal(awardsFor({ sweep: 6, kick: 90 }).p1.label, 'Chân dài công sở');
+  assert.equal(awardsFor({ sweep: 5, kick: 38 }).p1.label, 'Vua quét sàn');
+});
+
+test('hai người không trùng danh hiệu, người thắng chọn trước', () => {
+  const both = { sweep: 12, kick: 45 };
+  const { p1, p2 } = awardsFor(both, both, 'p2');
+  assert.deepEqual([p1.label, p2.label], ['Chân dài công sở', 'Vua quét sàn']);
+});
+
+test('không có gì nổi bật', () => {
+  const { p1, p2 } = awardsFor({}, {}, 'p2');
+  assert.deepEqual([p1.label, p2.label], ['Bao cát của tháng', 'Nhân viên của tháng']);
+  assert.ok(p1.detail && p2.detail);
+});
+
+test('thắng khi gần hết máu hoặc gần đầy máu', () => {
+  assert.deepEqual(awardsFor({ lowestWinHp: 36, highestWinHp: 36 }).p1,
+    { id: 'comeback', label: 'Lội ngược dòng', detail: 'Thắng khi chỉ còn 36 máu' });
+  assert.equal(awardsFor({ lowestWinHp: 37, highestWinHp: 37 }).p1.label, 'Nhân viên của tháng');
+  assert.deepEqual(awardsFor({ lowestWinHp: 288, highestWinHp: 288 }).p1,
+    { id: 'untouched', label: 'Không một vết xước', detail: 'Thắng khi còn 288 máu' });
+  assert.equal(awardsFor({ lowestWinHp: 287, highestWinHp: 287 }).p1.label, 'Nhân viên của tháng');
+  assert.equal(awardsFor({ lowestWinHp: 0.3, highestWinHp: 0.3 }).p1.detail, 'Thắng khi chỉ còn 1 máu');
+});
+
+test('đấu lại hiệp không mất số liệu', () => {
+  const m = new FightingEngine('dat', 'hoang');
+  m.stats.p1.sweep = 3;
+  m.startRound();
+  assert.equal(m.stats.p1.sweep, 3);
+  m.resetMatch();
+  assert.equal(m.stats.p1.sweep, 0);
+});
+
+test('trong trận thật', () => {
+  const m = new FightingEngine('dat', 'hoang');
+  const hits = { p1: 0, p2: 0 };
+  for (let i = 0; i < 40000 && m.phase !== MatchPhase.MATCH_OVER; i += 1) {
+    assert.equal(m.getSnapshot().awards, null);
+    const events = m.step({ p1: computeAIInput(m, 'p1', 'hard'), p2: computeAIInput(m, 'p2', 'hard') });
+    for (const e of events) if (e.type === 'hit') hits[e.attackerSlot] += 1;
+  }
+  const { awards } = m.getSnapshot();
+  assert.ok(awards.p1.label && awards.p2.label && awards.p1.id !== awards.p2.id);
+  for (const slot of ['p1', 'p2']) {
+    const s = m.stats[slot];
+    assert.equal(s.punch + s.kick + s.sweep + s.throw + s.projectile, hits[slot]);
+  }
+  assert.ok(m.stats[m.winnerSlot].lowestWinHp > 0);
+  m.step();
+  assert.deepEqual(m.getSnapshot().awards, awards);
+  m.resetMatch();
+  assert.equal(m.getSnapshot().awards, null);
 });
 
 if (failures.length) {

@@ -75,17 +75,17 @@ Mỗi người nhận đúng một danh hiệu, hai người không trùng nhau.
 | Lội ngược dòng | Thắng một hiệp khi còn ≤ 10% máu | luôn 2 điểm | Thắng khi chỉ còn 21 máu |
 | Không một vết xước | Thắng một hiệp khi còn ≥ 80% máu | luôn 2 điểm | Thắng khi còn 310 máu |
 | Trùm vật | Số lần vật trúng | 2 | Vật trúng 3 lần |
-| Vua quét sàn | Số cú quét trúng | 6 | Quét trúng 9 cú |
+| Vua quét sàn | Số cú quét trúng | 5 | Quét trúng 9 cú |
 | Thánh đỡ đòn | Số đòn đỡ được | 15 | Đỡ được 21 đòn |
 | Vua combo | Combo dài nhất | 5 | Combo dài nhất 6 đòn |
-| Kho đạn văn phòng | Số phát chiêu trúng | 16 | Ném trúng 18 phát |
-| Chân dài công sở | Số cú đá trúng | 45 | Đá trúng 50 cú |
-| Tay nhanh hơn não | Số cú đấm trúng | 45 | Đấm trúng 52 cú |
-| Chân lò xo | Số lần nhảy | 22 | Nhảy 25 lần |
+| Kho đạn văn phòng | Số phát chiêu trúng | 14 | Ném trúng 18 phát |
+| Chân dài công sở | Số cú đá trúng | 38 | Đá trúng 50 cú |
+| Tay nhanh hơn não | Số cú đấm trúng | 40 | Đấm trúng 52 cú |
+| Chân lò xo | Số lần nhảy | 20 | Nhảy 25 lần |
 
 Không đạt mốc nào thì người thắng nhận "Nhân viên của tháng", người thua nhận "Bao cát của tháng".
 
-Các mốc lấy từ khoảng 790 trận máy đấu máy, phần lớn ở vùng 5–10% cao nhất. Người thật đánh khác máy, nên sau khi chơi thử có thể phải chỉnh.
+Các mốc lấy từ khoảng 790 trận máy đấu máy, rồi hạ nhẹ để hai danh hiệu mặc định chỉ còn khoảng 22% (hai máy Khó), 33% (hai máy Vừa) và 54% (Dễ gặp Vừa). Người thật đánh khác máy, nên sau khi chơi thử có thể phải chỉnh.
 
 **Màn kết quả** hiện hai danh hiệu, mỗi bên một ô, dưới câu thắng trận. TV cũng hiện.
 
