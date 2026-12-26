@@ -1,6 +1,7 @@
 import {
   COMBAT,
   CPU_LEVELS,
+  CPU_TUNING,
   DEFAULT_CPU_LEVEL,
   DT,
   COMEBACK_HP_RATIO,
@@ -1329,13 +1330,22 @@ export function computeAIInput(engine, aiSlot = 'p2', levelId = 'hard') {
     return input;
   }
 
+  // Đối thủ đang hồi đòn nặng: phản công ngay, kể cả khi đang định làm việc khác.
+  const recovering = opp.stateTime > 0.2 &&
+    (opp.state === FighterState.PUNCH_3 || opp.state === FighterState.KICK_2 || opp.state === FighterState.LOW_SWEEP);
+  if (recovering && absDist <= cfg.stats.reach && Math.random() < CPU_TUNING.punish * level.combo) {
+    me.aiPlan = null;
+    input.punch = true;
+    return input;
+  }
 
   if (me.aiPlan && me.aiPlan.until > engine.tick) {
     for (const k of me.aiPlan.keys) input[k] = true;
     return input;
   }
 
-  if (!level.hitsDowned && opp.state === FighterState.KNOCKDOWN) return input;
+  // Người đã chạm sàn không trúng đòn, nên đứng chờ họ dậy.
+  if (opp.state === FighterState.KNOCKDOWN && (!level.juggles || opp.kdStage !== 'LAUNCH')) return input;
   if (level.pauseChance > 0 && Math.random() < level.pauseChance) {
     me.aiPlan = { keys: [], until: engine.tick + level.pauseTicks };
     return input;
@@ -1377,6 +1387,35 @@ export function computeAIInput(engine, aiSlot = 'p2', levelId = 'hard') {
       me.aiPlan = { keys: ['guard'], until: engine.tick + 12 };
       return input;
     }
+    if ((opp.state === FighterState.PUNCH_1 || opp.state === FighterState.PUNCH_2 || opp.state === FighterState.KICK_1) &&
+        Math.random() < CPU_TUNING.guardString) {
+      input.guard = true;
+      me.aiPlan = { keys: ['guard'], until: engine.tick + 16 };
+      return input;
+    }
+  }
+
+  const throwable = opp.blockTicks <= 0 && opp.throwSafeTicks <= 0 && opp.y >= FLOOR_Y - 1 && !engine.inCombo(opp);
+  const guarding = opp.state === FighterState.GUARD_HIGH || opp.state === FighterState.GUARD_LOW;
+  if (absDist <= COMBAT.throw.range && throwable) {
+    if (Math.random() < (guarding ? CPU_TUNING.throwGuarding : CPU_TUNING.throwNeutral) * level.combo) {
+      input.guard = true;
+      input.punch = true;
+      return input;
+    }
+  }
+
+  if (guarding && absDist > COMBAT.throw.range && absDist <= cfg.stats.reach + 60 &&
+      Math.random() < CPU_TUNING.closeIn * level.combo) {
+    input[towardKey] = true;
+    me.aiPlan = { keys: [towardKey], until: engine.tick + 10 };
+    return input;
+  }
+
+  if (absDist > cfg.stats.reach && absDist <= cfg.stats.reach + 60 && opp.state !== FighterState.IDLE && !guarding &&
+      Math.random() < CPU_TUNING.poke * level.combo) {
+    input.kick = true;
+    return input;
   }
 
   if (absDist > cfg.stats.reach - 6) {

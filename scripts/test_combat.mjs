@@ -1,7 +1,7 @@
 // Luật nền combat: ngã sàn, combo, độ nặng, giữ thế đỡ và đòn vật.
 import assert from 'node:assert/strict';
 import { FLOOR_Y, MAX_HP, FighterState as S, MatchPhase, emptyInput } from '../shared/constants.js';
-import { FightingEngine } from '../shared/engine.js';
+import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { FIGHTER_LIST } from '../shared/fighters.js';
 
 const failures = [];
@@ -472,6 +472,56 @@ test('sát tường, cả hai phía', () => {
     assert.equal(victim.y, FLOOR_Y);
     assert.ok(victim.x >= 90 && victim.x <= 1190);
   }
+});
+
+console.log('CPU');
+
+// Đếm việc CPU (P2) làm trong n khung trước một P1 đứng yên theo input cho sẵn.
+const watchCPU = (level, p1Input, n, onStep = () => {}) => {
+  const random = Math.random;
+  let seed = 20261226;
+  Math.random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  try {
+    const m = duel('dat', 'hoang', 110);
+    const events = [];
+    for (let i = 0; i < n; i += 1) {
+      onStep(m);
+      events.push(...m.step({ p1: { ...emptyInput(), ...p1Input }, p2: computeAIInput(m, 'p2', level) }));
+    }
+    return events;
+  } finally {
+    Math.random = random;
+  }
+};
+
+test('CPU vật người đang đỡ, mức Dễ ít hơn mức Khó', () => {
+  const throws = (level, input) => watchCPU(level, input, 10_800, (m) => { m.fighters.p1.hp = MAX_HP; m.roundTimer = 60; })
+    .filter((e) => e.type === 'hit' && e.move === 'throw').length;
+  const hard = throws('hard', { guard: true });
+  assert.ok(hard >= 5, `Khó vật ${hard} lần`);
+  assert.ok(throws('easy', { guard: true }) < hard);
+  assert.ok(throws('hard', {}) < hard, 'Đối thủ không đỡ thì vật ít hơn');
+});
+
+test('CPU không vung đòn vào người nằm sàn', () => {
+  const events = watchCPU('hard', {}, 300, (m) => {
+    Object.assign(m.fighters.p1, { state: S.KNOCKDOWN, kdStage: 'LIE', kdTimer: 1 });
+  });
+  assert.equal(events.filter((e) => e.type === 'melee_swing' && e.slot === 'p2').length, 0);
+});
+
+test('CPU phản công cú quét bị đỡ', () => {
+  let punished = 0;
+  const events = watchCPU('hard', {}, 1200, (m) => {
+    const { p1, p2 } = m.fighters;
+    Object.assign(p1, { state: S.LOW_SWEEP, stateTime: 0.3, stateDuration: 9, attackHit: true, x: 500, invulnTimer: 1 });
+    p2.x = 600;
+    punished += Number(p2.state === S.PUNCH_1 && p2.stateTime === 0);
+  });
+  assert.ok(events.length && punished >= 18, `Phản công ${punished} lần`);
 });
 
 if (failures.length) {

@@ -17,12 +17,21 @@ export const ROUNDS_TO_WIN = 2;
 // Mức khó của CPU. Máu và sát thương như người chơi, chỉ khác độ nhanh nhạy:
 //   pauseChance / pauseTicks: xác suất mỗi tick đứng nghĩ, và thời gian đứng nghĩ
 //   defend: tỉ lệ kịp thấy mỗi đòn hoặc viên đạn để đỡ, né
-//   hitsDowned: có đánh tiếp người đang nằm sàn hay không
+//   juggles: có đánh tiếp người đang bị hất tung hay không
 //   combo / special: hệ số tần suất nối đòn và tung chiêu
 export const CPU_LEVELS = {
-  easy: { label: 'Dễ', pauseChance: 0.25, pauseTicks: 50, defend: 0.25, hitsDowned: false, combo: 0.35, special: 0.4 },
-  normal: { label: 'Vừa', pauseChance: 0.12, pauseTicks: 28, defend: 0.5, hitsDowned: false, combo: 0.6, special: 0.6 },
-  hard: { label: 'Khó', pauseChance: 0, pauseTicks: 0, defend: 1, hitsDowned: true, combo: 1, special: 1 },
+  easy: { label: 'Dễ', pauseChance: 0.25, pauseTicks: 50, defend: 0.25, juggles: false, combo: 0.35, special: 0.4 },
+  normal: { label: 'Vừa', pauseChance: 0.12, pauseTicks: 28, defend: 0.5, juggles: false, combo: 0.6, special: 0.6 },
+  hard: { label: 'Khó', pauseChance: 0, pauseTicks: 0, defend: 1, juggles: true, combo: 1, special: 1 },
+};
+// Xác suất mỗi tick CPU chọn một hành động khi đủ điều kiện, trước khi nhân hệ số của từng mức.
+export const CPU_TUNING = {
+  guardString: 0.2,   // Đỡ chuỗi đấm, đá thường
+  punish: 0.35,       // Đấm khi đối thủ hụt hoặc bị đỡ đòn nặng
+  poke: 0.2,          // Đá giữ tầm khi đối thủ đang di chuyển hoặc ra đòn
+  throwGuarding: 0.2, // Vật người đang đỡ
+  throwNeutral: 0.03, // Vật bất ngờ
+  closeIn: 0.3,       // Bước vào tầm vật khi đối thủ đang đỡ
 };
 export const DEFAULT_CPU_LEVEL = 'normal';
 
