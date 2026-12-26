@@ -98,7 +98,7 @@ export const FIGHTERS = {
   gam: buildFighter({
     id: 'gam', name: 'Gấm', role: 'QA / Tester', title: 'Thánh Soi Bug Hệ Tâm Linh',
     color: '#f5c542', prop: 'Mõ gỗ & Hoa sen', pet: 'Mèo Áo Xanh',
-    stats: { speed: 358, reach: 162, punchDamage: 5.5, kickDamage: 9.5, superDamage: 40 },
+    stats: { speed: 358, reach: 162, punchDamage: 5.7, kickDamage: 9.8, superDamage: 40 },
     special1: {
       name: 'Hoa Sen Bắt Bug', projectileStyle: 'lotus_bug', trajectory: 'linear',
       damage: 11, projectileSpeed: 650, projectileRadius: 30, knockdown: true, sfx: 'lotus_cast',
@@ -123,10 +123,10 @@ export const FIGHTERS = {
   thanh: buildFighter({
     id: 'thanh', name: 'Thanh', role: 'Customer Support', title: 'Chiến Thần Trà Sữa Hai Mặt',
     color: '#ff7849', prop: 'Trà sữa trân châu', pet: 'Rái Cá Áo Nâu',
-    stats: { speed: 405, reach: 156, punchDamage: 5.5, kickDamage: 9, superDamage: 42 },
+    stats: { speed: 405, reach: 161, punchDamage: 6.4, kickDamage: 10.4, superDamage: 42 },
     special1: {
       name: 'Đại Bác Trân Châu', projectileStyle: 'boba_gatling', trajectory: 'linear',
-      damage: 5, burstCount: 3, burstInterval: 0.10, projectileSpeed: 720, projectileRadius: 14, projectileLife: 0.62,
+      damage: 6, burstCount: 3, burstInterval: 0.10, projectileSpeed: 720, projectileRadius: 14, projectileLife: 0.62,
       knockback: 110, hitstun: 0.16, knockdown: false, sfx: 'boba_pop',
     },
     special2: {
@@ -150,7 +150,7 @@ export const FIGHTERS = {
     id: 'dat', name: 'Đạt', role: 'Developer', title: 'Cao Thủ Fix Nóng',
     color: '#2ef4cc', prop: 'Chuột dây & Ngón tay thối', pet: 'Robot Mini',
     playstyle: 'Áp sát · Kéo vào tầm đấm',
-    stats: { speed: 412, reach: 171, punchDamage: 7.5, kickDamage: 11.5, sweepDamage: 12, superDamage: 41 },
+    stats: { speed: 412, reach: 165, punchDamage: 6.3, kickDamage: 9.5, sweepDamage: 11, superDamage: 41 },
     special1: {
       name: 'Phi Chuột Dây', projectileStyle: 'wired_mouse', trajectory: 'whip',
       damage: 12, projectileSpeed: 940, projectileRadius: 22, rageCost: 19,
@@ -207,7 +207,7 @@ export const FIGHTERS = {
     id: 'hoang', name: 'Hoàng', role: 'Developer', title: 'Cao Thủ Ứng Dụng',
     color: '#64a7ff', prop: 'Bàn phím cơ & Ấm nước', pet: 'Mèo Đen',
     playstyle: 'Giữ tầm giữa · Đẩy lùi và chặn đường vào',
-    stats: { speed: 383, reach: 165, punchDamage: 6.5, kickDamage: 10, superDamage: 40 },
+    stats: { speed: 383, reach: 163, punchDamage: 6.3, kickDamage: 10, superDamage: 40 },
     special1: {
       name: 'Phi Bàn Phím Cơ', projectileStyle: 'keyboard_throw', trajectory: 'linear',
       damage: 15, projectileSpeed: 880, projectileRadius: 25, projectileLife: 0.90,
@@ -236,7 +236,7 @@ export const FIGHTERS = {
   thao: buildFighter({
     id: 'thao', name: 'Thảo', role: 'Customer Support', title: 'Giọng Ca Tổng Đài',
     color: '#c9a0ff', prop: 'Loa cầm tay', pet: 'Thỏ Trắng',
-    stats: { speed: 368, reach: 161, punchDamage: 5.5, kickDamage: 9 },
+    stats: { speed: 368, reach: 161, punchDamage: 5.8, kickDamage: 9.4 },
     special1: {
       name: 'Sóng Tổng Đài', projectileStyle: 'sound_wave', trajectory: 'linear',
       damage: 12, projectileSpeed: 700, projectileRadius: 28, knockdown: true, sfx: 'send',
@@ -260,10 +260,10 @@ export const FIGHTERS = {
   uyen: buildFighter({
     id: 'uyen', name: 'Uyên', role: 'Customer Support', title: 'Bậc Thầy Trả Lời Nhanh',
     color: '#ff9bc9', prop: 'Điện thoại hồng', pet: 'Corgi',
-    stats: { speed: 404, reach: 156, punchDamage: 5.5, kickDamage: 8.5 },
+    stats: { speed: 404, reach: 161, punchDamage: 6.6, kickDamage: 10 },
     special1: {
       name: 'Tin Nhắn Liên Hoàn', projectileStyle: 'chat', trajectory: 'linear',
-      damage: 5, burstCount: 3, burstInterval: 0.1, projectileSpeed: 820, projectileRadius: 18,
+      damage: 6, burstCount: 3, burstInterval: 0.1, projectileSpeed: 820, projectileRadius: 18,
       knockback: 140, hitstun: 0.19, knockdown: false, sfx: 'send',
     },
     special2: {
@@ -311,7 +311,7 @@ export const FIGHTERS = {
     id: 'linh', name: 'Linh', role: 'Designer', title: 'Phù Thuỷ Bảng Màu',
     color: '#ff746e', prop: 'Pen Tool & Bảng màu', pet: 'Mèo Tam Thể',
     playstyle: 'Đổi nhịp · Bắn xa, ép đối thủ di chuyển',
-    stats: { speed: 420, reach: 166, punchDamage: 6, kickDamage: 10, airDamage: 9.5, airRoundhouseDamage: 12 },
+    stats: { speed: 420, reach: 163, punchDamage: 6, kickDamage: 9.6, airDamage: 9.5, airRoundhouseDamage: 12 },
     special1: {
       // Một nét bút nhanh để ép từ xa. Đối thủ vẫn có thể cúi né hoặc đỡ.
       name: 'Pen Tool', projectileStyle: 'pen_tool', trajectory: 'linear',
@@ -364,7 +364,7 @@ export const FIGHTERS = {
   trung: buildFighter({
     id: 'trung', name: 'Trung', role: 'PM', title: 'Người Giữ Tiến Độ',
     color: '#ffe277', prop: 'Cúp pha lê', pet: 'Cú Mèo',
-    stats: { speed: 354, reach: 166, punchDamage: 6, kickDamage: 9.5 },
+    stats: { speed: 354, reach: 164, punchDamage: 6, kickDamage: 9.5 },
     special1: {
       name: 'Đồng Hồ Hạn Chót', projectileStyle: 'crystal', trajectory: 'linear',
       damage: 12, projectileSpeed: 710, projectileRadius: 27, knockdown: true, sfx: 'send',
@@ -388,10 +388,10 @@ export const FIGHTERS = {
   thuy: buildFighter({
     id: 'thuy', name: 'Thuỷ', role: 'Kế toán', title: 'Cao Thủ Cân Sổ',
     color: '#ffbd59', prop: 'Máy tính cầm tay', pet: 'Heo Đất',
-    stats: { speed: 386, reach: 158, punchDamage: 5.5, kickDamage: 9 },
+    stats: { speed: 386, reach: 161, punchDamage: 6.2, kickDamage: 10.2 },
     special1: {
       name: 'Xu Vàng Liên Hoàn', projectileStyle: 'coin', trajectory: 'linear',
-      damage: 5, burstCount: 3, burstInterval: 0.12, projectileSpeed: 760, projectileRadius: 18,
+      damage: 6, burstCount: 3, burstInterval: 0.12, projectileSpeed: 760, projectileRadius: 18,
       knockback: 145, hitstun: 0.19, knockdown: false, sfx: 'send',
     },
     special2: {

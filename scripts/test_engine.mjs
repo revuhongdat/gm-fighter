@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMEBACK_HP_RATIO, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
-import { FightingEngine } from '../shared/engine.js';
-import { FIGHTER_LIST } from '../shared/fighters.js';
+import { COMEBACK_DAMAGE_BONUS, COMEBACK_HP_RATIO, CPU_LEVELS, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
+import { FightingEngine, computeAIInput } from '../shared/engine.js';
+import { FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 
 const CLIENT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
 
@@ -186,6 +186,7 @@ for (const fighter of FIGHTER_LIST) {
   stepFrames(m, Math.ceil((fighter.moves.special1.startup || 0) / DT));
   assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special1.projectileStyle), `${fighter.id} skill 1 lỗi`);
   stepFrames(m, 45);
+  while (m.hitstopTicks > 0) stepFrames(m, 1);
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { down: true });
@@ -193,6 +194,7 @@ for (const fighter of FIGHTER_LIST) {
   stepFrames(m, Math.ceil((fighter.moves.special2.startup || 0) / DT));
   assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special2.projectileStyle), `${fighter.id} skill 2 lỗi`);
   stepFrames(m, 45);
+  while (m.hitstopTicks > 0) stepFrames(m, 1);
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { super: true });
@@ -255,16 +257,17 @@ console.log('11) Giữ hướng chéo khi đang hồi đòn, tự nhảy một l
   assert.ok(m.fighters.p1.vx < 0);
 }
 
-console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick và tạo tia riêng');
+console.log('12) Đòn quật ngã khựng 9 khung, đỡ khựng 3 khung và tạo tia riêng');
 {
   const m = duel('dat', 'hoang', 125);
   stepFrames(m, 1, { special2: true });
-  const hit = stepFrames(m, 14);
+  let hit = [];
+  for (let i = 0; i < 14 && !hit.some(e => e.type === 'hit'); i += 1) hit = stepFrames(m, 1);
   assert.ok(hit.some(e => e.type === 'hit' && e.isHeavy));
   assert.ok(m.effects.some(e => e.kind === 'heavy_spark'));
   const time = m.roundTimer;
   const x = m.fighters.p2.x;
-  stepFrames(m, 4);
+  stepFrames(m, 9);
   assert.equal(m.roundTimer, time);
   assert.equal(m.fighters.p2.x, x);
   stepFrames(m, 1);
@@ -273,10 +276,11 @@ console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick v�
 
   const guarded = duel('dat', 'hoang', 125);
   stepFrames(guarded, 1, { special2: true }, { guard: true });
-  const block = stepFrames(guarded, 14, {}, { guard: true });
+  let block = [];
+  for (let i = 0; i < 14 && !block.some(e => e.type === 'block'); i += 1) block = stepFrames(guarded, 1, {}, { guard: true });
   assert.ok(block.some(e => e.type === 'block'));
   assert.ok(guarded.effects.some(e => e.kind === 'block_spark'));
-  assert.equal(guarded.hitstopTicks, 1);
+  assert.equal(guarded.hitstopTicks, 3);
 }
 
 console.log('13) Trân Châu bắn 3 viên, có tầm giới hạn và cúi né được');
@@ -356,15 +360,17 @@ console.log('15) Có thể ngắt Bão Màu trước lúc phóng và phản côn
   assert.ok(dodge.some(e => e.type === 'hit' && e.attackerSlot === 'p2'), 'Linh phải có thể áp sát phản công');
 }
 
-console.log('16) Máu 240, Nộ tăng chậm và chỉ gỡ thế khi dưới 30% máu');
+console.log('16) Máu 360, Nộ tăng chậm và chỉ gỡ thế khi dưới 30% máu');
 {
   const idle = duel('dat', 'hoang', 540);
-  assert.equal(idle.fighters.p1.hp, 240);
+  assert.equal(idle.fighters.p1.hp, 360);
   const initialRage = idle.fighters.p1.rage;
   stepFrames(idle, 60);
   assert.ok(Math.abs(idle.fighters.p1.rage - initialRage - 2.25) < 1e-8);
   const threshold = MAX_HP * COMEBACK_HP_RATIO;
-  for (const [hp, guard, expected] of [[threshold, false, 7.5], [threshold - 1, false, 8.63], [threshold - 1, true, 1.5]]) {
+  const punch = getFighterConfig('dat').stats.punchDamage;
+  const boosted = Math.round(punch * (1 + COMEBACK_DAMAGE_BONUS) * 100) / 100;
+  for (const [hp, guard, expected] of [[threshold, false, punch], [threshold - 1, false, boosted], [threshold - 1, true, punch * 0.2]]) {
     const m = duel('dat', 'hoang', 125);
     m.fighters.p1.hp = hp;
     const events = stepFrames(m, 10, { punch: true }, { guard });
@@ -380,6 +386,46 @@ console.log('16) Máu 240, Nộ tăng chậm và chỉ gỡ thế khi dưới 30
   const hits = stepFrames(both, 10, { punch: true }, { punch: true }).filter(e => e.type === 'hit');
   assert.equal(hits.length, 2);
   assert.equal(hits[0].damage, hits[1].damage, 'Đòn trúng cùng tick không được kích gỡ thế cho riêng người đánh sau');
+}
+
+console.log('17) CPU Dễ thua Vừa, Vừa thua Khó, và không nhận mức lạ');
+{
+  // Seed cố định để kết quả không đổi giữa các lần chạy.
+  const random = Math.random;
+  let seed = 20261226;
+  Math.random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const winRate = (weak, strong) => {
+    let wins = 0;
+    let games = 0;
+    for (const [i, a] of FIGHTER_LIST.entries()) {
+      const b = FIGHTER_LIST[(i + 5) % FIGHTER_LIST.length];
+      for (const slot of ['p1', 'p2']) {
+        const m = new FightingEngine(a.id, b.id);
+        for (let t = 0; t < 40_000 && m.phase !== MatchPhase.MATCH_OVER; t += 1) {
+          m.step({
+            p1: computeAIInput(m, 'p1', slot === 'p1' ? strong : weak),
+            p2: computeAIInput(m, 'p2', slot === 'p2' ? strong : weak),
+          });
+        }
+        assert.equal(m.phase, MatchPhase.MATCH_OVER);
+        wins += Number(m.winnerSlot === slot);
+        games += 1;
+      }
+    }
+    return wins / games;
+  };
+  try {
+    assert.deepEqual(Object.keys(CPU_LEVELS), ['easy', 'normal', 'hard']);
+    assert.ok(winRate('easy', 'normal') >= 0.7, 'Mức Vừa phải thắng rõ mức Dễ');
+    assert.ok(winRate('normal', 'hard') >= 0.7, 'Mức Khó phải thắng rõ mức Vừa');
+    const m = duel('dat', 'hoang', 300);
+    for (const level of ['constructor', '', null]) assert.ok(computeAIInput(m, 'p2', level));
+  } finally {
+    Math.random = random;
+  }
 }
 
 console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

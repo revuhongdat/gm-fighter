@@ -1,4 +1,4 @@
-import { TICK_RATE } from '../../shared/constants.js';
+import { TICK_RATE } from '../../shared/constants.js?v=combat1';
 
 const mix = (a, b, t) => a + (b - a) * t;
 

@@ -1,5 +1,5 @@
-import { MAX_RAGE } from '/shared/constants.js';
-import { getFighterConfig } from '/shared/fighters.js?v=style1';
+import { MAX_RAGE } from '/shared/constants.js?v=combat1';
+import { getFighterConfig } from '/shared/fighters.js?v=combat1';
 
 export const touchLayout = matchMedia('(any-pointer: coarse), (max-width: 900px)');
 
@@ -60,7 +60,7 @@ export class TouchControls {
               ${label}${costs[action] ? `<small>${costs[action]} Nộ</small>` : ''}
             </button>`).join('')}
         </div>
-        <div class="pad-tips"><span><b>↑</b> Nhảy</span><span><b>↓</b> Ngồi</span><span><b>↔ + Đỡ</b> Lướt</span></div>`;
+        <div class="pad-tips"><span><b>↑</b> Nhảy</span><span><b>↓</b> Ngồi</span><span><b>↔ + Đỡ</b> Lướt</span><span><b>Đỡ + Đấm</b> Vật</span></div>`;
       this.root.append(el);
       this.pads.push({
         el, slot, costs, held: {}, taps: null,
