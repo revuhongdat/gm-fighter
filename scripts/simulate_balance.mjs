@@ -27,7 +27,6 @@ const spam = (range, every, held, tapped) => (match) => {
 const BOTS = [
   { name: 'quét', limit: 0.10, control: spam(185, 3, { down: true }, { kick: true }) },
   { name: 'đấm', limit: 0.45, control: spam(150, 4, {}, { punch: true }) },
-  { name: 'vật', limit: 0.10, control: spam(120, 4, {}, { guard: true, punch: true }) },
   { name: 'đỡ', limit: 0.05, control: () => ({ guard: true }) },
 ];
 

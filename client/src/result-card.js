@@ -1,4 +1,4 @@
-import { getFighterConfig } from '../../shared/fighters.js?v=arena1';
+import { getFighterConfig } from '../../shared/fighters.js?v=rage1';
 
 const SIZE = 1080;
 const FONT = 'Chakra Petch, sans-serif';

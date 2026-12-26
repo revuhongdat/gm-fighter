@@ -1,14 +1,14 @@
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=arena1';
-import { blendFrames, NetworkFrames } from './motion.js?v=arena1';
-import { pickDialogue } from '/shared/dialogue.js?v=arena1';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=arena1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=arena1';
-import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=arena1';
-import { SoundEngine } from './audio.js?v=arena1';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=rage1';
+import { blendFrames, NetworkFrames } from './motion.js?v=rage1';
+import { pickDialogue } from '/shared/dialogue.js?v=rage1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=rage1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=rage1';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=rage1';
+import { SoundEngine } from './audio.js?v=rage1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=arena1';
-import { cardFileName, drawResultCard } from './result-card.js?v=arena1';
-import { TouchControls, touchLayout } from './touch.js?v=arena1';
+import { GameRenderer } from './renderer.js?v=rage1';
+import { cardFileName, drawResultCard } from './result-card.js?v=rage1';
+import { TouchControls, touchLayout } from './touch.js?v=rage1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -434,7 +434,7 @@ function renderSlotCard(slot, fighterId) {
     moves.innerHTML = `
       <div class="move-item"><strong>Đấm / Đá</strong><span>Chạm liên tiếp để nối đòn</span></div>
       <div class="move-item"><strong>↓ + Đấm / Đá</strong><span>Đấm thấp hoặc quét chân</span></div>
-      <div class="move-item"><strong>Nút Vật</strong><span>Phá thế đỡ</span></div>
+      <div class="move-item"><strong>Nộ</strong><span>Tăng khi trúng đòn hoặc đánh trúng</span></div>
       <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong>${skillDetails(f.moves.special1)}</div>
       <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong>${skillDetails(f.moves.special2)}</div>
     `;
@@ -443,14 +443,13 @@ function renderSlotCard(slot, fighterId) {
   const isP2Local = slot === 'p2' && appState.mode === 'local';
   const jKey = isP2Local ? '1' : 'J';
   const kKey = isP2Local ? '2' : 'K';
-  const guardKey = isP2Local ? '3' : 'L';
   const downKey = isP2Local ? '↓' : 'S';
   const upKey = isP2Local ? '↑' : 'W';
 
   moves.innerHTML = `
     <div class="move-item"><strong>[${jKey} / ${kKey} / ${upKey}+${kKey}] Võ tay không</strong><span>Đấm 3 nhịp, Đá 2 nhịp, Nhảy phi cước & Đá xoay</span></div>
     <div class="move-item"><strong>[${downKey}+${jKey} / ${downKey}+${kKey}] Đánh dưới</strong><span>Đấm thấp & Quét trụ ngã sàn (phá đỡ đứng)</span></div>
-    <div class="move-item"><strong>[${guardKey}+${jKey}] Đỡ + Đấm: Vật</strong><span>Phá thế đỡ, phải đứng sát</span></div>
+    <div class="move-item"><strong>Nộ</strong><span>Chỉ tăng khi trúng đòn hoặc đánh trúng đối thủ</span></div>
     <div class="move-item"><strong>[↓→ + ${jKey}] Skill 1: ${f.moves.special1.name}</strong>${skillDetails(f.moves.special1, `Hoặc ←→+${jKey} · `)}</div>
     <div class="move-item"><strong>[↓→ + ${kKey}] Skill 2: ${f.moves.special2.name}</strong>${skillDetails(f.moves.special2, `Hoặc ←→+${kKey} · `)}</div>
   `;

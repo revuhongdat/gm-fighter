@@ -1,5 +1,5 @@
-import { FIGHTER_LIST } from '/shared/fighters.js?v=arena1';
-import { STAGE_WIDTH } from '/shared/constants.js?v=arena1';
+import { FIGHTER_LIST } from '/shared/fighters.js?v=rage1';
+import { STAGE_WIDTH } from '/shared/constants.js?v=rage1';
 
 const TAU = 2 * Math.PI;
 const INK = '#0b1024';
@@ -222,21 +222,21 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
     ctx.stroke();
   }
 
-  // Nếu là Ngón Tay Thối (blast): vẽ sóng xung kích comic lớn + nhãn #@!*
+  // Nếu là Ngón Tay Thối của Đạt: vẽ sóng xung kích comic lớn + nhãn #@!*
   if (p.style === 'middle_finger') {
     ctx.strokeStyle = '#fef08a';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(0, 0, r * (0.85 + Math.sin(nowSec * 30) * 0.12), 0, TAU);
     ctx.stroke();
-    ctx.drawImage(image, -54, -54, 108, 108);
+    ctx.drawImage(image, -36, -36, 72, 72);
     ctx.font = '700 22px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff4d4f';
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 5;
-    ctx.strokeText('#@!*', 0, -60);
-    ctx.fillText('#@!*', 0, -60);
+    ctx.strokeText('#@!*', 0, -42);
+    ctx.fillText('#@!*', 0, -42);
     ctx.restore();
     return;
   }

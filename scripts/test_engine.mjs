@@ -132,7 +132,7 @@ console.log('6) Đạt: ↓→+J Phi Chuột Dây (kéo đối thủ lại gần
 
   // Skill 2: Ngón Tay Thối (←→+K)
   m.fighters.p1.x = 500;
-  m.fighters.p2.x = 640;
+  m.fighters.p2.x = 900;
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p2.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
@@ -140,8 +140,8 @@ console.log('6) Đạt: ↓→+J Phi Chuột Dây (kéo đối thủ lại gần
   stepFrames(m, 1, { right: true, kick: true });
   assert.equal(m.fighters.p1.state, FighterState.SPECIAL_2);
   stepFrames(m, 14);
-  assert.ok(m.projectiles.some((p) => p.style === 'middle_finger' && p.trajectory === 'blast'));
-  stepFrames(m, 8);
+  assert.ok(m.projectiles.some((p) => p.style === 'middle_finger' && p.trajectory === 'linear'));
+  stepFrames(m, 25);
   assert.equal(m.fighters.p2.state, FighterState.KNOCKDOWN);
 }
 
@@ -301,7 +301,7 @@ const counters = [
   ['dat', 2, 135, { guard: true }, 'guard'],
   ['hoang', 1, 480, { down: true }, 'dodge'],
   ['hoang', 2, 365, { guard: true }, 'guard'],
-  ['linh', 1, 720, { down: true }, 'dodge'],
+  ['linh', 1, 500, { down: true }, 'dodge'],
   ['linh', 2, 450, { guard: true }, 'guard'],
 ];
 for (const [id, index, distance, defense, result] of counters) {
@@ -340,7 +340,7 @@ for (const [id, distance, dir] of [['hoang', 365, 'right'], ['linh', 450, 'left'
   assert.equal(events.some(e => e.type === 'hit'), false);
 }
 
-console.log('15) Có thể ngắt Bão Màu trước lúc phóng và phản công Đạt sau khi lùi né');
+console.log('15) Có thể ngắt Bão Màu trước lúc phóng và cúi né Ngón Tay Thối');
 {
   const m = duel('linh', 'dat', 125);
   const events = stepFrames(m, 1, { special2: true }, { punch: true });
@@ -348,25 +348,21 @@ console.log('15) Có thể ngắt Bão Màu trước lúc phóng và phản côn
   assert.ok(events.some(e => e.type === 'hit' && e.defenderSlot === 'p1'));
   assert.ok(events.every(e => e.type !== 'special_release' || e.slot !== 'p1'));
 
-  const whiff = duel('dat', 'linh', 145);
-  const dodge = stepFrames(whiff, 1, { special2: true }, { right: true });
-  dodge.push(...stepFrames(whiff, 21, {}, { right: true }));
-  dodge.push(...stepFrames(whiff, 1, {}, { left: true, guard: true }));
-  dodge.push(...stepFrames(whiff, 12, {}, { left: true }));
-  assert.equal(whiff.fighters.p1.state, FighterState.SPECIAL_2);
-  dodge.push(...stepFrames(whiff, 1, {}, { punch: true }));
-  dodge.push(...stepFrames(whiff, 12));
-  assert.ok(dodge.every(e => e.type !== 'hit' || e.attackerSlot !== 'p1'), 'Đòn tầm gần phải hụt khi lùi ra ngoài');
-  assert.ok(dodge.some(e => e.type === 'hit' && e.attackerSlot === 'p2'), 'Linh phải có thể áp sát phản công');
+  for (const [defense, hit] of [[{ down: true }, false], [{}, true]]) {
+    const whiff = duel('dat', 'linh', 300);
+    const dodge = stepFrames(whiff, 10, { special2: true });
+    dodge.push(...stepFrames(whiff, 60, {}, defense));
+    assert.equal(dodge.some(e => e.type === 'hit' && e.attackerSlot === 'p1'), hit, JSON.stringify(defense));
+  }
 }
 
-console.log('16) Máu 360, Nộ tăng chậm và chỉ gỡ thế khi dưới 30% máu');
+console.log('16) Máu 360, Nộ không tự tăng và chỉ gỡ thế khi dưới 30% máu');
 {
   const idle = duel('dat', 'hoang', 540);
   assert.equal(idle.fighters.p1.hp, 360);
   const initialRage = idle.fighters.p1.rage;
-  stepFrames(idle, 60);
-  assert.ok(Math.abs(idle.fighters.p1.rage - initialRage - 2.25) < 1e-8);
+  stepFrames(idle, 600);
+  assert.deepEqual([idle.fighters.p1.rage, idle.fighters.p2.rage], [initialRage, initialRage], 'Đứng yên không được thêm Nộ');
   const threshold = MAX_HP * COMEBACK_HP_RATIO;
   const punch = getFighterConfig('dat').stats.punchDamage;
   const boosted = Math.round(punch * (1 + COMEBACK_DAMAGE_BONUS) * 100) / 100;

@@ -9,7 +9,6 @@ export const STAGE_RIGHT = 1190;
 export const MAX_HP = 360;
 export const COMEBACK_HP_RATIO = 0.30;
 export const COMEBACK_DAMAGE_BONUS = 0.15;
-export const PASSIVE_RAGE_PER_SECOND = 2.25;
 export const MAX_RAGE = 100;
 export const ROUND_TIME = 99;
 export const ROUNDS_TO_WIN = 2;
@@ -29,9 +28,7 @@ export const CPU_TUNING = {
   guardString: 0.2,   // Đỡ chuỗi đấm, đá thường
   punish: 0.35,       // Đấm khi đối thủ hụt hoặc bị đỡ đòn nặng
   poke: 0.2,          // Đá giữ tầm khi đối thủ đang di chuyển hoặc ra đòn
-  throwGuarding: 0.2, // Vật người đang đỡ
-  throwNeutral: 0.03, // Vật bất ngờ
-  closeIn: 0.3,       // Bước vào tầm vật khi đối thủ đang đỡ
+  openGuard: 0.15,    // Phá thế đỡ: đánh thấp vào đỡ cao, nhảy đá vào đỡ thấp
 };
 export const DEFAULT_CPU_LEVEL = 'normal';
 
@@ -55,20 +52,18 @@ export const COMBAT = {
   // Phần sát thương còn lại của đòn thứ 1, 2, 3... trong combo. Hết bảng thì giữ comboScaleMin.
   comboScale: [1, 1, 0.85, 0.7, 0.55, 0.45, 0.35],
   comboScaleMin: 0.3,
+  // Nộ không tự tăng, đỡ đòn không được Nộ, chiêu trúng cũng không hoàn Nộ cho người tung.
+  rage: {
+    start: 25,                      // Đầu mỗi hiệp, đủ một chiêu
+    taken: { light: 3, heavy: 5 },  // Trúng đòn. heavy là đòn quật ngã
+    landed: { light: 1, heavy: 2 }, // Đánh thường trúng đối thủ
+  },
   maxLaunches: 2,     // Số lần hất tung tối đa trong một combo
   chainOnHit: 0.17,   // Giây sớm nhất để nối J-J-J và K-K khi đòn trước đã trúng
   hitstopTicks: { light: 5, heavy: 9, block: 3, ko: 24 },
   blockstunTicks: { light: 10, heavy: 12 }, // Bị giữ thế đỡ, không tính lúc khựng
-  throw: {
-    damage: 16,
-    range: 125,
-    startupTicks: 5,  // Khung đòn vật có hiệu lực
-    duration: 0.45,
-    knockback: 260,
-    safeTicks: 6,     // Số khung chưa vật được đối thủ sau khi hết bị giữ thế đỡ
-    inputTicks: 3,    // Đỡ và Đấm được bấm lệch nhau tối đa chừng này khung
-    breakSpeed: 520,  // Vận tốc bật ra khi hai bên cùng vật
-  },
+  skillReach: 560,    // Tầm xa chung của mọi chiêu, khoảng nửa sàn
+  dashCancelTicks: 3, // Vừa lướt trong chừng này khung thì vẫn đổi được thành chiêu
 };
 
 // Trạng thái nhân vật (Võ thuật tay không + Đánh dưới + Nhảy đá các kiểu + 2 Skill + Ngã sàn 4 pha)
@@ -80,7 +75,6 @@ export const FighterState = {
   GUARD_HIGH: 'GUARD_HIGH',
   GUARD_LOW: 'GUARD_LOW',
   DASH: 'DASH',
-  THROW: 'THROW',
   PUNCH_1: 'PUNCH_1',
   PUNCH_2: 'PUNCH_2',
   PUNCH_3: 'PUNCH_3',
@@ -124,7 +118,6 @@ export function emptyInput() {
     special: false, // Alias cũ cho U -> cũng chỉ ra đấm tay nếu không vuốt tổ hợp
     special1: false, // Nút chiêu cảm ứng, tách khỏi U và các đòn thường
     special2: false,
-    throw: false,    // Nút Vật cảm ứng, thay cho Đỡ + Đấm
     guard: false,
   };
 }

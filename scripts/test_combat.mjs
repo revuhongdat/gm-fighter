@@ -1,4 +1,4 @@
-// Luật nền combat: ngã sàn, combo, độ nặng, giữ thế đỡ và đòn vật.
+// Luật nền combat: ngã sàn, combo, độ nặng, giữ thế đỡ và Nộ.
 import assert from 'node:assert/strict';
 import { FLOOR_Y, MAX_HP, FighterState as S, MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
@@ -44,7 +44,41 @@ function until(m, cond, p1 = {}, p2 = {}, max = 300) {
 const hits = (events) => events.filter((e) => e.type === 'hit');
 const press = (i, every, key) => (i % every === 0 ? { [key]: true } : {});
 
-console.log('Ngã sàn và combo');
+console.log('Nộ');
+
+// Nộ hai bên nhận thêm sau khi p1 ra đòn
+function rageGain(m, frames, p1Input, p2Input = {}) {
+  const { p1, p2 } = m.fighters;
+  Object.assign(p1, { rage: 40 });
+  Object.assign(p2, { rage: 40 });
+  const events = run(m, 1, p1Input, p2Input).concat(run(m, frames, {}, p2Input));
+  return { events, p1: p1.rage - 40, p2: p2.rage - 40 };
+}
+
+test('trúng đòn được nhiều Nộ, ra đòn trúng được ít hơn', () => {
+  for (const [name, input] of [['đấm', { punch: true }], ['quét', { down: true, kick: true }]]) {
+    const gain = rageGain(duel(), 30, input);
+    assert.equal(hits(gain.events).length, 1, name);
+    assert.ok(gain.p1 > 0 && gain.p1 <= gain.p2 / 2, `${name}: đánh +${gain.p1}, dính +${gain.p2}`);
+  }
+});
+
+test('đánh vào thế đỡ không ai được Nộ', () => {
+  const gain = rageGain(duel(), 30, { punch: true }, { guard: true });
+  assert.ok(gain.events.some((e) => e.type === 'block'));
+  assert.deepEqual([gain.p1, gain.p2], [0, 0]);
+});
+
+test('chiêu trúng không hoàn Nộ cho người tung', () => {
+  for (const id of ['thanh', 'dat', 'hoang']) {
+    const gain = rageGain(duel(id, 'an', 260), 90, { special1: true });
+    assert.ok(hits(gain.events).length >= 1, id);
+    assert.equal(gain.p1, -getFighterConfig(id).moves.special1.rageCost, id);
+    assert.ok(gain.p2 > 0, id);
+  }
+});
+
+console.log('\nNgã sàn và combo');
 
 test('nằm sàn miễn đòn', () => {
   for (const stage of ['BOUNCE', 'LIE', 'WAKEUP']) {
@@ -100,7 +134,7 @@ test('giảm sát thương theo thứ tự đòn', () => {
   const m = duel('dat', 'hoang', 110);
   const events = [];
   for (let i = 0; i < 70; i += 1) events.push(...run(m, 1, press(i, 6, 'punch')));
-  assert.deepEqual(hits(events).slice(0, 3).map((e) => e.damage), [punch, punch + 1, Math.round((punch + 4.5) * 85) / 100]);
+  assert.deepEqual(hits(events).slice(0, 3).map((e) => e.damage), [punch, punch + 1, Math.round((punch + 4.5) * 0.85 * 100) / 100]);
 });
 
 test('combo dài giảm dần tới mức sàn', () => {
@@ -318,116 +352,68 @@ test('quét bị đỡ thì bị phản', () => {
   }
 });
 
-console.log('Đòn vật');
+console.log('Chiêu của 12 tướng');
 
-const THROW = { guard: true, punch: true };
-const thrown = (m, p2 = {}) => {
-  const events = run(m, 1, THROW, p2);
-  assert.equal(m.fighters.p1.state, S.THROW);
-  return events.concat(run(m, 12, {}, p2));
+// Chạy trọn một chiêu vào đối thủ đứng yên, trả về tổng sát thương.
+const skillDamage = (id, skill, distance) => {
+  const m = duel(id, 'gam', distance);
+  m.fighters.p1.x = 95;
+  m.fighters.p2.x = 95 + distance;
+  m.fighters.p1.rage = 100;
+  return hits(run(m, 1, { [skill]: true }).concat(run(m, 150))).reduce((sum, e) => sum + e.damage, 0);
 };
 
-test('vật phá cả hai thế đỡ', () => {
-  for (const guard of [{ guard: true }, { guard: true, down: true }]) {
-    const m = duel();
-    run(m, 5, {}, guard);
-    const [hit, ...rest] = hits(thrown(m, guard));
-    assert.equal(rest.length, 0);
-    assert.deepEqual([hit.damage, hit.move, hit.hitLevel, hit.attackerSlot], [16, 'throw', 'THROW', 'p1']);
-    assert.equal(m.fighters.p2.state, S.KNOCKDOWN);
-    assert.ok(m.effects.some((e) => e.label === 'VẬT!'));
+test('mọi chiêu với tới khoảng nửa sàn, không chiêu nào bắn hết sàn', () => {
+  for (const { id } of FIGHTER_LIST) for (const skill of ['special1', 'special2']) {
+    let far = 0;
+    for (let d = 90; d <= 1090; d += 10) if (skillDamage(id, skill, d)) far = d;
+    assert.ok(far >= 540 && far <= 580, `${id} ${skill} tới ${far}`);
   }
 });
 
-test('vật có hiệu lực đúng khung thứ 5', () => {
-  const m = duel();
-  run(m, 1, THROW);
-  assert.equal(hits(run(m, 4)).length, 0);
-  assert.equal(hits(run(m, 1)).length, 1);
-});
-
-test('đánh thắng vật', () => {
-  // Đá chạm đúng khung vật có hiệu lực, nên hai trường hợp phủ cả sớm hơn lẫn cùng lúc.
-  for (const attack of [{ punch: true }, { kick: true }]) {
-    const m = duel();
-    const events = hits(run(m, 1, THROW, attack).concat(run(m, 12)));
-    assert.deepEqual(events.map((e) => e.attackerSlot), ['p2'], Object.keys(attack)[0]);
-  }
-});
-
-test('vật trượt', () => {
-  const cases = {
-    'ngoài tầm': () => duel('dat', 'hoang', 150),
-    'đang nhảy': () => { const m = duel(); run(m, 3, {}, { up: true }); return m; },
-    'đang bị giữ thế đỡ': () => { const m = duel(); run(m, 1, {}, { guard: true }); m.fighters.p2.blockTicks = 20; return m; },
-    'vừa hết bị giữ': () => { const m = duel(); m.fighters.p2.throwSafeTicks = 6; return m; },
-    'đang choáng': () => { const m = duel(); Object.assign(m.fighters.p2, { state: S.HURT_HIGH, stateDuration: 1 }); return m; },
-    'đang bất tử': () => { const m = duel(); m.fighters.p2.invulnTimer = 1; return m; },
-  };
-  for (const [name, setup] of Object.entries(cases)) assert.equal(hits(thrown(setup())).length, 0, name);
-});
-
-test('chưa vật được trong đúng 6 khung sau khi hết bị giữ', () => {
-  for (const [wait, expected] of [[1, 0], [2, 1]]) {
-    const m = duel();
-    run(m, 1, {}, { guard: true });
-    m.fighters.p2.blockTicks = 1;
-    run(m, wait);
-    assert.equal(hits(thrown(m)).length, expected, `vật chạm ở khung ${wait + 5}`);
-  }
-});
-
-test('cùng vật thì gỡ và bật ra', () => {
-  for (const delay of [0, 2, 4]) {
-    const m = duel();
-    const { p1, p2 } = m.fighters;
-    const events = [];
-    for (let i = 0; i < 40; i += 1) events.push(...run(m, 1, i === 0 ? THROW : {}, i === delay ? THROW : {}));
-    assert.equal(events.filter((e) => e.type === 'throw_break').length, 1, `lệch ${delay}`);
-    assert.equal(hits(events).length, 0);
-    assert.deepEqual([p1.hp, p2.hp, p1.state, p2.state], [MAX_HP, MAX_HP, S.IDLE, S.IDLE]);
-    assert.ok(p2.x - p1.x > 180, `Chỉ bật ra ${p2.x - p1.x}`);
-  }
-});
-
-test('vật hụt rồi thì bị vật, không được tính là gỡ', () => {
-  const m = duel('dat', 'hoang', 200);
-  run(m, 8, {}, THROW);
-  assert.equal(m.fighters.p2.state, S.THROW);
-  m.fighters.p2.x = m.fighters.p1.x + 110;
-  assert.equal(hits(thrown(m)).length, 1);
-});
-
-test('thứ tự nút', () => {
-  for (const base of [{}, { right: true }, { down: true }]) {
-    for (const tapped of [true, false]) {
-      for (const [first, second] of [['punch', 'guard'], ['guard', 'punch']]) {
-        for (const gap of [0, 1, 2, 3]) {
-          const m = duel('dat', 'hoang', 200);
-          const { p1, p2 } = m.fighters;
-          run(m, 20, base);
-          p2.x = p1.x + 200;
-          p1.attackHit = true; // Cờ còn sót từ đòn trước không được làm hỏng cú vật.
-          const label = `${first}→${second} lệch ${gap}${base.right ? ', đang đi tới' : base.down ? ', đang ngồi' : ''}`;
-          const keepFirst = first === 'guard' || !tapped;
-          if (gap) run(m, 1, { ...base, [first]: true });
-          if (gap > 1) run(m, gap - 1, { ...base, [first]: keepFirst });
-          run(m, 1, { ...base, [first]: keepFirst || gap === 0, [second]: true });
-          assert.equal(p1.state, S.THROW, label);
-          assert.equal(p1.invulnTimer, 0, label);
-          p2.x = p1.x + 100;
-          assert.equal(hits(run(m, 6, base)).length, 1, `${label}: vật phải trúng`);
-        }
+test('mọi chiêu bay thẳng đều cúi né được', () => {
+  for (const { id, moves } of FIGHTER_LIST) for (const skill of ['special1', 'special2']) {
+    if (!['linear', 'whip'].includes(moves[skill].trajectory)) continue;
+    // Đạn chùm lệch cao thấp ngẫu nhiên, nên xét cả hai mức xa nhất.
+    for (const extreme of [0, 0.999999]) {
+      const random = Math.random;
+      Math.random = () => extreme;
+      try {
+        const m = duel(id, 'gam', 300);
+        m.fighters.p1.rage = 100;
+        run(m, 5, {}, { down: true });
+        const events = run(m, 1, { [skill]: true }, { down: true }).concat(run(m, 100, {}, { down: true }));
+        assert.equal(hits(events).length, 0, `${id} ${skill}`);
+      } finally {
+        Math.random = random;
       }
     }
   }
-  const held = duel('dat', 'hoang', 200);
-  run(held, 30, { guard: true });
-  run(held, 1, THROW);
-  assert.equal(held.fighters.p1.state, S.THROW);
 });
 
-test('lùi hoặc ngồi rồi áp vào: Đỡ + Đấm không được chỉ ra lướt', () => {
+test('sát thương cùng loại chiêu chênh nhau không quá 30%', () => {
+  for (const [skill, distance] of [['special1', 300], ['special2', 480]]) {
+    const all = FIGHTER_LIST.map(({ id }) => skillDamage(id, skill, distance));
+    assert.ok(Math.min(...all) > 0, `${skill} có tướng đánh trượt: ${all}`);
+    assert.ok(Math.max(...all) / Math.min(...all) <= 1.3, `${skill}: ${all.map((d) => d.toFixed(1))}`);
+  }
+});
+
+console.log('Tổ hợp nút');
+
+test('Đỡ + Đấm chỉ ra đấm, không còn vật', () => {
+  for (const order of [['guard', 'punch'], ['punch', 'guard']]) {
+    const m = duel();
+    run(m, 1, { [order[0]]: true });
+    run(m, 1, { guard: true, punch: true });
+    assert.equal(m.fighters.p1.state, S.PUNCH_1, order.join(' → '));
+  }
+  // Trang cũ còn mở trên điện thoại vẫn có thể gửi nút vật.
+  const old = duel();
+  assert.equal(hits(run(old, 40, { throw: true })).length, 0);
+});
+
+test('lùi hoặc ngồi rồi áp vào: đủ Nộ thì ra chiêu, thiếu Nộ thì lướt', () => {
   for (const before of [{ left: true }, { down: true }]) {
     for (const [button, state] of [['punch', S.SPECIAL_1], ['kick', S.SPECIAL_2]]) {
       for (const rage of [100, 0]) {
@@ -441,7 +427,7 @@ test('lùi hoặc ngồi rồi áp vào: Đỡ + Đấm không được chỉ ra
           if (gap) run(m, gap, forward);
           run(m, 1, { ...forward, [button]: true });
           const label = `${Object.keys(before)[0]} → tới, ${button} lệch ${gap}, Nộ ${rage}`;
-          const expected = rage ? state : button === 'punch' ? S.THROW : S.DASH;
+          const expected = rage ? state : S.DASH;
           assert.equal(p1.state, expected, label);
           if (expected !== S.DASH) assert.equal(p1.invulnTimer, 0, label);
         }
@@ -450,23 +436,7 @@ test('lùi hoặc ngồi rồi áp vào: Đỡ + Đấm không được chỉ ra
   }
 });
 
-test('bấm vật lúc đang hồi đòn thì ra vật khi hồi xong', () => {
-  for (const [first, second] of [['punch', 'guard'], ['guard', 'punch']]) {
-    const m = duel('dat', 'hoang', 300);
-    const { p1 } = m.fighters;
-    run(m, 1, { down: true, punch: true });
-    assert.equal(p1.state, S.LOW_PUNCH);
-    run(m, 11);
-    run(m, 1, { [first]: true });
-    run(m, 1, { [first]: true });
-    run(m, 1, { punch: true, guard: true });
-    assert.equal(p1.state, S.LOW_PUNCH);
-    run(m, 4);
-    assert.equal(p1.state, S.THROW, `${first} trước ${second}`);
-  }
-});
-
-test('ưu tiên giữa chiêu, vật, lướt và đấm', () => {
+test('ưu tiên giữa chiêu và lướt', () => {
   const dash = duel('dat', 'hoang', 200);
   run(dash, 1, { right: true, guard: true });
   assert.equal(dash.fighters.p1.state, S.DASH);
@@ -476,26 +446,6 @@ test('ưu tiên giữa chiêu, vật, lướt và đấm', () => {
   run(special, 3, { down: true, guard: true });
   run(special, 1, { right: true, guard: true, punch: true });
   assert.equal(special.fighters.p1.state, S.SPECIAL_1);
-
-  const late = duel('dat', 'hoang', 200);
-  run(late, 1, { punch: true });
-  run(late, 4, { punch: true });
-  run(late, 1, { punch: true, guard: true });
-  assert.equal(late.fighters.p1.state, S.PUNCH_1, 'Quá 3 khung thì vẫn là đấm');
-});
-
-test('sát tường, cả hai phía', () => {
-  for (const [attacker, x, defenderX] of [['p1', 1080, 1190], ['p2', 200, 90]]) {
-    const m = duel();
-    const victim = m.fighters[attacker === 'p1' ? 'p2' : 'p1'];
-    m.fighters[attacker].x = x;
-    victim.x = defenderX;
-    const events = attacker === 'p1' ? run(m, 1, THROW) : run(m, 1, {}, THROW);
-    assert.deepEqual(hits(events.concat(run(m, 200))).map((e) => e.move), ['throw']);
-    assert.equal(victim.state, S.IDLE);
-    assert.equal(victim.y, FLOOR_Y);
-    assert.ok(victim.x >= 90 && victim.x <= 1190);
-  }
 });
 
 console.log('CPU');
@@ -521,40 +471,26 @@ const watchCPU = (level, p1Input, n, onStep = () => {}) => {
   }
 };
 
-test('nút Vật cảm ứng ra vật bằng một lần chạm', () => {
-  const setups = {
-    'đứng yên': {},
-    'đang đi tới': { right: true },
-    'đang giữ Đỡ': { guard: true },
-  };
-  for (const [name, held] of Object.entries(setups)) {
-    const m = duel();
-    run(m, 8, held);
-    m.fighters.p1.x = 500; m.fighters.p2.x = 610;
-    const events = run(m, 1, { ...held, throw: true });
-    events.push(...run(m, 30, held));
-    assert.deepEqual(hits(events).map((e) => e.move), ['throw'], name);
-  }
-  // Lùi rồi tiến là tổ hợp chiêu 1 của nút Đấm. Nút Vật vẫn phải ra vật dù đủ Nộ.
-  const m = duel();
-  m.fighters.p1.rage = 100;
-  run(m, 3, { left: true }); run(m, 3, { right: true });
-  m.fighters.p1.x = 500; m.fighters.p2.x = 610;
-  assert.deepEqual(hits([...run(m, 1, { right: true, throw: true }), ...run(m, 30)]).map((e) => e.move), ['throw'], 'sau khi lùi rồi tiến');
-  // Trên không thì nút này không làm gì.
-  const air = duel();
-  run(air, 12, { up: true });
-  assert.ok(air.fighters.p1.y < FLOOR_Y - 2);
-  assert.equal(hits([...run(air, 1, { throw: true }), ...run(air, 60)]).length, 0, 'trên không');
+test('CPU không tung chiêu khi đối thủ ngoài tầm', () => {
+  const far = [];
+  watchCPU('hard', {}, 10_800, (m) => {
+    const { p1, p2 } = m.fighters;
+    m.roundTimer = 60; p1.hp = MAX_HP; p2.rage = 100;
+    if (p2.state === S.SPECIAL_1 && p2.stateTime === 0) far.push(Math.abs(p1.x - p2.x));
+    if (m.tick % 120 === 0 && p2.state === S.IDLE) { p1.x = 100; p2.x = 1100; }
+  });
+  assert.ok(far.length > 5, `Chỉ tung ${far.length} lần`);
+  assert.ok(Math.max(...far) <= 580, `Tung ở ${Math.max(...far)}`);
 });
 
-test('CPU vật người đang đỡ, mức Dễ ít hơn mức Khó', () => {
-  const throws = (level, input) => watchCPU(level, input, 10_800, (m) => { m.fighters.p1.hp = MAX_HP; m.roundTimer = 60; })
-    .filter((e) => e.type === 'hit' && e.move === 'throw').length;
-  const hard = throws('hard', { guard: true });
-  assert.ok(hard >= 5, `Khó vật ${hard} lần`);
-  assert.ok(throws('easy', { guard: true }) < hard);
-  assert.ok(throws('hard', {}) < hard, 'Đối thủ không đỡ thì vật ít hơn');
+test('CPU phá thế đỡ, mức Dễ ít hơn mức Khó', () => {
+  const breaks = (level, input) => watchCPU(level, input, 10_800, (m) => { m.fighters.p1.hp = MAX_HP; m.roundTimer = 60; })
+    .filter((e) => e.type === 'hit' && e.guardBroken).length;
+  for (const guard of [{ guard: true }, { guard: true, down: true }]) {
+    const hard = breaks('hard', guard);
+    assert.ok(hard >= 25, `Khó phá ${hard} lần, đỡ ${guard.down ? 'thấp' : 'cao'}`);
+    assert.ok(breaks('easy', guard) < hard);
+  }
 });
 
 test('CPU không vung đòn vào người nằm sàn', () => {

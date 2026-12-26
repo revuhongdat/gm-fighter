@@ -6,7 +6,6 @@ import {
   DT,
   COMEBACK_HP_RATIO,
   COMEBACK_DAMAGE_BONUS,
-  PASSIVE_RAGE_PER_SECOND,
   DASH_SPEED,
   FLOOR_Y,
   GRAVITY,
@@ -22,9 +21,9 @@ import {
   MatchPhase,
   emptyInput,
   isCpuLevel,
-} from './constants.js?v=arena1';
-import { createStats, pickAwards, recordEvents } from './awards.js?v=arena1';
-import { getFighterConfig } from './fighters.js?v=arena1';
+} from './constants.js?v=rage1';
+import { createStats, pickAwards, recordEvents } from './awards.js?v=rage1';
+import { getFighterConfig } from './fighters.js?v=rage1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)
@@ -38,7 +37,6 @@ function normalizeInput(raw = {}) {
   inp.kick = Boolean(inp.kick || inp.heavy);
   inp.special1 = Boolean(inp.special1);
   inp.special2 = Boolean(inp.special2);
-  inp.throw = Boolean(inp.throw);
   inp.left = Boolean(inp.left);
   inp.right = Boolean(inp.right);
   inp.up = Boolean(inp.up);
@@ -60,7 +58,7 @@ function createFighter(slot, fighterId, x, facing) {
     hp: MAX_HP,
     comebackActive: false,
     delayedHp: MAX_HP,
-    rage: 25,
+    rage: COMBAT.rage.start,
     state: FighterState.IDLE,
     stateTime: 0,
     stateDuration: 0,
@@ -70,7 +68,6 @@ function createFighter(slot, fighterId, x, facing) {
     hitConfirmed: false, // Đòn cận chiến hiện tại đã trúng, không phải bị đỡ
     launches: 0,         // Số lần bị hất tung trong combo đang chịu
     blockTicks: 0,       // Số khung còn bị giữ thế đỡ
-    throwSafeTicks: 0,   // Số khung chưa vật được sau khi hết bị giữ
     comboCount: 0,
     comboResetTimer: 0,
     command: null,
@@ -99,7 +96,7 @@ function createFighter(slot, fighterId, x, facing) {
  *   - Nhảy đấm bổ (W+J) / Nhảy phi cước 45° (W+K) / Nhảy đá xoay lốc xoáy (W+Tới+K)
  *   - Tổ hợp chưởng kiểu Street Fighter / MK: ↓→+J (←→+J) = Skill 1, ↓→+K (←→+K) = Skill 2
  *   - Đỡ cao / Đỡ thấp / Phá đỡ LOW & OVERHEAD / Cúi né đạn cao
- *   - Quỹ đạo đạn: linear, low, lob, whip (chuột dây kéo), blast (ngón tay thối)
+ *   - Quỹ đạo đạn: linear, low, lob, whip (chuột dây kéo)
  *   - Ngã sàn 4 giai đoạn: LAUNCH -> BOUNCE -> LIE -> WAKEUP
  */
 export class FightingEngine {
@@ -282,7 +279,6 @@ export class FightingEngine {
     this.roundTimer = Math.max(0, this.roundTimer - DT);
 
     for (const f of [this.fighters.p1, this.fighters.p2]) {
-      f.rage = Math.min(MAX_RAGE, f.rage + PASSIVE_RAGE_PER_SECOND * DT);
       // Chốt ngưỡng trước khi xét hai đòn trúng cùng tick để P1 và P2 hưởng lợi như nhau.
       f.comebackActive = f.hp > 0 && f.hp < MAX_HP * COMEBACK_HP_RATIO;
     }
@@ -307,10 +303,6 @@ export class FightingEngine {
       if (hit2) {
         this.applyHit(p2, p1, hit2, events);
       }
-      // Xét vật sau đòn đánh: người vừa trúng đòn không còn ở thế vật, nên đánh thắng vật.
-      this.tryThrow(p1, p2, events);
-      this.tryThrow(p2, p1, events);
-      for (const f of [p1, p2]) if (f.throwSafeTicks > 0) f.throwSafeTicks -= 1;
       this.updateProjectiles(events);
     }
 
@@ -367,21 +359,15 @@ export class FightingEngine {
     const cfg = getFighterConfig(f.fighterId);
     const onGround = f.y >= FLOOR_Y - 2;
     const hasMotion = onGround && this.matchSpecialMotion(f);
-    const throwButton = onGround && pressed('throw');
     // Nút cảm ứng thay tổ hợp hướng. Cả hai cách đều chịu cùng luật Nộ, trạng thái và nối đòn.
     const special1 = (onGround && pressed('special1')) || (hasMotion && pressed('punch'));
     const special2 = (onGround && pressed('special2')) || (hasMotion && pressed('kick'));
-
-    const justBufferedPunch =
-      f.command?.key === 'punch' && INPUT_BUFFER_TICKS - f.command.ticks <= COMBAT.throw.inputTicks;
 
     let key = null;
     if (special1 && f.rage >= cfg.moves.special1.rageCost) {
       key = 'special1';
     } else if (special2 && f.rage >= cfg.moves.special2.rageCost) {
       key = 'special2';
-    } else if (throwButton || (onGround && input.guard && (pressed('punch') || (pressed('guard') && justBufferedPunch)))) {
-      key = 'throw';
     } else if (input.guard && dir && (pressed('guard') || pressed('left') || pressed('right'))) {
       key = 'dash';
     } else if (pressed('punch')) {
@@ -489,8 +475,6 @@ export class FightingEngine {
     // Đang bị giữ thế đỡ: chỉ đổi được đỡ cao/thấp và vẫn tự đỡ dù đã nhả nút.
     if (f.blockTicks > 0) {
       f.blockTicks -= 1;
-      // Cộng 1 vì bộ đếm còn bị trừ ngay cuối khung này.
-      if (f.blockTicks === 0) f.throwSafeTicks = COMBAT.throw.safeTicks + 1;
       f.state = input.down ? FighterState.GUARD_LOW : FighterState.GUARD_HIGH;
       this.updateFighterPhysics(f);
       return;
@@ -502,22 +486,14 @@ export class FightingEngine {
       return;
     }
 
-    // 2. Bấm lệch vài khung: cú đấm vừa bắt đầu đổi thành vật, lướt vừa bắt đầu đổi thành vật hoặc chiêu.
-    if (f.stateTime <= COMBAT.throw.inputTicks * DT + 1e-8) {
-      const justPunched = f.state === FighterState.PUNCH_1 || f.state === FighterState.LOW_PUNCH;
-      if (justPunched && !f.attackHit && input.guard && !f.prevInput.guard) {
-        this.startThrow(f, events);
-      } else if (f.state === FighterState.DASH && ['throw', 'special1', 'special2'].includes(key)) {
-        f.invulnTimer = 0;
-        f.dashCooldown = 0;
-        if (key === 'throw') {
-          this.startThrow(f, events);
-        } else {
-          f.command = null;
-          f.motionHistory = [];
-          this.startSpecial(f, cfg, key === 'special1' ? 1 : 2, events);
-        }
-      }
+    // 2. Bấm lệch vài khung: lướt vừa bắt đầu đổi được thành chiêu.
+    if (f.state === FighterState.DASH && f.stateTime <= COMBAT.dashCancelTicks * DT + 1e-8 &&
+        (key === 'special1' || key === 'special2')) {
+      f.invulnTimer = 0;
+      f.dashCooldown = 0;
+      f.command = null;
+      f.motionHistory = [];
+      this.startSpecial(f, cfg, key === 'special1' ? 1 : 2, events);
     }
 
     // 3. Special Cancel ngay sau đòn thường trên mặt đất
@@ -547,8 +523,6 @@ export class FightingEngine {
       } else if (key === 'special2' && f.rage >= cfg.moves.special2.rageCost) {
         f.motionHistory = [];
         this.startSpecial(f, cfg, 2, events);
-      } else if (key === 'throw') {
-        this.startThrow(f, events);
       } else if (key === 'dash' && f.dashCooldown <= 0) {
         f.state = FighterState.DASH;
         f.stateTime = 0;
@@ -624,7 +598,6 @@ export class FightingEngine {
         this.startAttack(f, FighterState.KICK_2, 0.38, cfg, events);
       } else if (
         f.state === FighterState.DASH ||
-        f.state === FighterState.THROW ||
         this.isAttackState(f.state) ||
         f.state === FighterState.SPECIAL_1 ||
         f.state === FighterState.SPECIAL_2 ||
@@ -731,51 +704,6 @@ export class FightingEngine {
     events.push({ type: 'melee_swing', slot: f.slot, state, sfx });
   }
 
-  startThrow(f, events) {
-    f.state = FighterState.THROW;
-    f.stateTime = 0;
-    f.stateDuration = COMBAT.throw.duration;
-    f.vx = 0;
-    f.attackHit = false; // Với đòn vật: đã qua khung có hiệu lực, dù trúng hay hụt
-    f.command = null;
-    events.push({ type: 'melee_swing', slot: f.slot, state: f.state, sfx: 'punch_whoosh' });
-  }
-
-  tryThrow(attacker, defender, events) {
-    const { startupTicks, range, damage, knockback, breakSpeed } = COMBAT.throw;
-    if (attacker.state !== FighterState.THROW || attacker.attackHit) return;
-    if (attacker.stateTime < startupTicks * DT - 1e-8) return;
-    attacker.attackHit = true;
-
-    const dx = (defender.x - attacker.x) * attacker.facing;
-    if (dx < -18 || dx > range || defender.y < FLOOR_Y - 1) return;
-    if (!this.isHittable(defender) || this.inCombo(defender)) return;
-    if (defender.blockTicks > 0 || defender.throwSafeTicks > 0) return;
-
-    if (defender.state === FighterState.THROW && !defender.attackHit) {
-      // Cả hai bật ra trong thế đỡ, để vận tốc không bị xoá ngay khi về đứng yên.
-      for (const [f, direction] of [[attacker, -attacker.facing], [defender, attacker.facing]]) {
-        f.state = FighterState.GUARD_HIGH;
-        f.stateTime = 0;
-        f.stateDuration = 0;
-        f.command = null;
-        f.blockTicks = COMBAT.blockstunTicks.light;
-        f.vx = direction * breakSpeed;
-      }
-      const x = (attacker.x + defender.x) * 0.5;
-      const y = defender.y - 120;
-      this.hitstopTicks = Math.max(this.hitstopTicks, COMBAT.hitstopTicks.block);
-      this.effects.push({ id: this.nextId++, kind: 'block_spark', x, y, facing: attacker.facing, life: 0.2, maxLife: 0.2 });
-      this.pushCallout('GỠ VẬT!', x, defender.y - 210);
-      events.push({ type: 'throw_break', x, y });
-      return;
-    }
-
-    if (this.canAct(defender.state)) defender.state = FighterState.IDLE; // Vật phá mọi thế đỡ
-    this.applyHit(attacker, defender, { damage, knockback, hitstun: 0, hitLevel: 'THROW', knockdown: true, move: 'throw' }, events);
-    this.pushCallout('VẬT!', defender.x, defender.y - 210);
-  }
-
   pushCallout(label, x, y) {
     this.effects.push({ id: this.nextId++, kind: 'callout', label, x, y, life: 0.55, maxLife: 0.55 });
   }
@@ -784,7 +712,7 @@ export class FightingEngine {
     const spec = index === 1 ? cfg.moves.special1 : cfg.moves.special2;
     f.state = index === 1 ? FighterState.SPECIAL_1 : FighterState.SPECIAL_2;
     f.stateTime = 0;
-    f.stateDuration = spec.duration ?? (spec.burstCount > 1 ? 0.52 : (spec.trajectory === 'blast' ? 0.56 : 0.44));
+    f.stateDuration = spec.duration ?? (spec.burstCount > 1 ? 0.52 : 0.44);
     f.vx = 0;
     f.rage = Math.max(0, f.rage - spec.rageCost);
     f.activeSpecial = spec;
@@ -817,17 +745,19 @@ export class FightingEngine {
     const traj = spec.trajectory || 'linear';
     const isLob = traj === 'lob';
     const isLow = traj === 'low';
-    const isBlast = traj === 'blast';
     const isWhip = traj === 'whip';
 
-    const x = f.x + f.facing * (isBlast ? 135 : 78);
-    let y = FLOOR_Y - (isLow ? 42 : isBlast ? 132 : isLob ? 150 : 138);
+    const x = f.x + f.facing * 78;
+    let y = FLOOR_Y - (isLow ? 42 : isLob ? 150 : 138);
     if (spec.burstCount > 1 && !isLow) {
-      y += (Math.random() - 0.5) * 18;
+      y += (Math.random() - 0.5) * 10;
     }
 
-    const vx = isBlast ? 0 : f.facing * spec.projectileSpeed;
+    const vx = f.facing * spec.projectileSpeed;
     const vy = isLob ? -680 : 0;
+
+    // Quãng bay tính từ tầm chung, nên đạn nhanh hay to cũng không với xa hơn. Cộng vùng trúng 36 của đối thủ.
+    const travel = COMBAT.skillReach - 78 - 36 - spec.projectileRadius;
 
     this.projectiles.push({
       id: this.nextId++,
@@ -848,7 +778,7 @@ export class FightingEngine {
       hitstun: spec.hitstun,
       knockdown: Boolean(spec.knockdown),
       facing: f.facing,
-      life: spec.projectileLife ?? (isBlast ? 0.36 : isWhip ? 0.95 : 1.75),
+      life: isLob || isWhip ? 1.75 : travel / spec.projectileSpeed,
     });
 
     if (playPop && (spec.burstCount > 1 || isWhip)) {
@@ -994,8 +924,6 @@ export class FightingEngine {
       defender.vx = direction * Math.abs(knockback) * 0.42;
       defender.blockTicks = knockdown ? COMBAT.blockstunTicks.heavy : COMBAT.blockstunTicks.light;
       defender.command = null;
-      attacker.rage = Math.min(MAX_RAGE, attacker.rage + 4);
-      defender.rage = Math.min(MAX_RAGE, defender.rage + 7);
       this.hitstopTicks = Math.max(this.hitstopTicks, COMBAT.hitstopTicks.block);
       this.effects.push({
         id: this.nextId++,
@@ -1047,8 +975,10 @@ export class FightingEngine {
     }
 
     attacker.comboResetTimer = 1.65;
-    attacker.rage = Math.min(MAX_RAGE, attacker.rage + (knockdown ? 10 : 6));
-    defender.rage = Math.min(MAX_RAGE, defender.rage + (knockdown ? 11 : 7));
+    const { taken, landed } = COMBAT.rage;
+    const weight = knockdown ? 'heavy' : 'light';
+    defender.rage = Math.min(MAX_RAGE, defender.rage + taken[weight]);
+    if (!projectile) attacker.rage = Math.min(MAX_RAGE, attacker.rage + landed[weight]);
 
     this.effects.push({
       id: this.nextId++,
@@ -1103,7 +1033,7 @@ export class FightingEngine {
       if (p.trajectory === 'whip') {
         p.originX = attacker.x + attacker.facing * 50;
         p.originY = attacker.y - 126;
-        if (!p.returning && Math.abs(p.x - p.originX) >= 420) {
+        if (!p.returning && Math.abs(p.x - p.originX) >= COMBAT.skillReach - 50 - 36 - p.radius) {
           p.returning = true;
           p.vx = -p.facing * Math.abs(p.vx) * 1.1;
         }
@@ -1130,9 +1060,6 @@ export class FightingEngine {
           this.projectiles.splice(i, 1);
           continue;
         }
-      } else if (p.trajectory === 'blast') {
-        p.x = attacker.x + attacker.facing * 135;
-        p.y = attacker.y - 126;
       } else {
         p.x += p.vx * DT;
       }
@@ -1151,9 +1078,7 @@ export class FightingEngine {
           : p.trajectory === 'lob' ? 'OVERHEAD'
           : 'HIGH';
         this.applyHit(attacker, defender, { ...p, hitLevel, move: 'projectile' }, events, p);
-        if (p.trajectory === 'blast') {
-          p.hasHit = true;
-        } else if (p.trajectory === 'whip') {
+        if (p.trajectory === 'whip') {
           p.returning = true;
           p.vx = -p.facing * Math.abs(p.vx) * 1.15;
           p.hasHit = true;
@@ -1438,20 +1363,15 @@ export function computeAIInput(engine, aiSlot = 'p2', levelId = 'hard') {
     }
   }
 
-  const throwable = opp.blockTicks <= 0 && opp.throwSafeTicks <= 0 && opp.y >= FLOOR_Y - 1 && !engine.inCombo(opp);
   const guarding = opp.state === FighterState.GUARD_HIGH || opp.state === FighterState.GUARD_LOW;
-  if (absDist <= COMBAT.throw.range && throwable) {
-    if (Math.random() < (guarding ? CPU_TUNING.throwGuarding : CPU_TUNING.throwNeutral) * level.combo) {
-      input.guard = true;
-      input.punch = true;
-      return input;
+  if (guarding && absDist <= cfg.stats.reach && Math.random() < CPU_TUNING.openGuard * level.combo) {
+    if (opp.state === FighterState.GUARD_HIGH) {
+      input.down = true;
+      input[Math.random() < 0.5 ? 'kick' : 'punch'] = true;
+    } else {
+      input.up = true;
+      input[towardKey] = true;
     }
-  }
-
-  if (guarding && absDist > COMBAT.throw.range && absDist <= cfg.stats.reach + 60 &&
-      Math.random() < CPU_TUNING.closeIn * level.combo) {
-    input[towardKey] = true;
-    me.aiPlan = { keys: [towardKey], until: engine.tick + 10 };
     return input;
   }
 
@@ -1463,7 +1383,7 @@ export function computeAIInput(engine, aiSlot = 'p2', levelId = 'hard') {
 
   if (absDist > cfg.stats.reach - 6) {
     const roll = Math.random();
-    if (absDist > 260 && absDist < 540 && me.rage >= cfg.moves.special2.rageCost && roll < 0.028 * level.special) {
+    if (absDist > 260 && absDist < COMBAT.skillReach && me.rage >= cfg.moves.special2.rageCost && roll < 0.028 * level.special) {
       me.aiQueue = [
         { down: true },
         { down: true, [towardKey]: true },
@@ -1472,7 +1392,7 @@ export function computeAIInput(engine, aiSlot = 'p2', levelId = 'hard') {
       input.down = true;
       return input;
     }
-    if (absDist > 220 && me.rage >= cfg.moves.special1.rageCost && roll < 0.045 * level.special) {
+    if (absDist > 220 && absDist < COMBAT.skillReach && me.rage >= cfg.moves.special1.rageCost && roll < 0.045 * level.special) {
       me.aiQueue = [
         { down: true },
         { down: true, [towardKey]: true },

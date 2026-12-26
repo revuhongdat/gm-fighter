@@ -121,7 +121,7 @@ function awardsFor(p1, p2 = {}, winner = 'p1') {
 test('đếm từ sự kiện', () => {
   const stats = createStats();
   const fighters = { p1: { hp: 300 }, p2: { hp: 0 } };
-  const moves = ['punch', 'kick', 'sweep', 'throw', 'projectile'];
+  const moves = ['punch', 'kick', 'sweep', 'projectile'];
   recordEvents(stats, [
     ...moves.map((move, i) => ({ type: 'hit', attackerSlot: 'p1', move, combo: i + 1 })),
     { type: 'hit', attackerSlot: 'p1', move: 'punch', combo: 1 },
@@ -130,7 +130,7 @@ test('đếm từ sự kiện', () => {
     { type: 'ko', winnerSlot: 'p1', label: 'K.O.' },
   ], fighters);
   assert.deepEqual(stats.p1, {
-    punch: 2, kick: 1, sweep: 1, throw: 1, projectile: 1, block: 0, jump: 1, combo: 5,
+    punch: 2, kick: 1, sweep: 1, projectile: 1, block: 0, jump: 1, combo: 4,
     lowestWinHp: 300, highestWinHp: 300,
   });
   assert.equal(stats.p2.block, 1);
@@ -147,7 +147,6 @@ test('đạt mốc mới có danh hiệu', () => {
 
 test('mỗi mốc trong thiết kế', () => {
   const rows = [
-    [{ throw: 2 }, 'Trùm vật', 'Vật trúng 2 lần'],
     [{ block: 15 }, 'Thánh đỡ đòn', 'Đỡ được 15 đòn'],
     [{ combo: 5 }, 'Vua combo', 'Combo dài nhất 5 đòn'],
     [{ projectile: 14 }, 'Kho đạn văn phòng', 'Ném trúng 14 phát'],
@@ -212,7 +211,7 @@ test('trong trận thật', () => {
   assert.ok(awards.p1.label && awards.p2.label && awards.p1.id !== awards.p2.id);
   for (const slot of ['p1', 'p2']) {
     const s = m.stats[slot];
-    assert.equal(s.punch + s.kick + s.sweep + s.throw + s.projectile, hits[slot]);
+    assert.equal(s.punch + s.kick + s.sweep + s.projectile, hits[slot]);
   }
   assert.ok(m.stats[m.winnerSlot].lowestWinHp > 0);
   m.step();

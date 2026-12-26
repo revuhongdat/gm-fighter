@@ -1,4 +1,4 @@
-import { getFighterConfig } from './fighters.js?v=arena1';
+import { getFighterConfig } from './fighters.js?v=rage1';
 
 // Câu riêng cho một cặp tướng, được ưu tiên hơn câu theo vai trò.
 // Khoá là hai mã tướng xếp theo bảng chữ cái, ví dụ:

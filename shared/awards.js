@@ -1,4 +1,4 @@
-import { MAX_HP } from './constants.js?v=arena1';
+import { MAX_HP } from './constants.js?v=rage1';
 
 const shownHp = (hp) => Math.max(1, Math.round(hp));
 // Đếm so với mốc: từ 1 điểm trở lên mới được xét.
@@ -12,7 +12,6 @@ const AWARDS = [
   { id: 'untouched', label: 'Không một vết xước',
     score: (s) => (s.highestWinHp !== null && s.highestWinHp >= MAX_HP * 0.8 ? 2 : 0),
     detail: (s) => `Thắng khi còn ${shownHp(s.highestWinHp)} máu` },
-  { id: 'throw', label: 'Trùm vật', score: count('throw', 2), detail: (s) => `Vật trúng ${s.throw} lần` },
   { id: 'sweep', label: 'Vua quét sàn', score: count('sweep', 5), detail: (s) => `Quét trúng ${s.sweep} cú` },
   { id: 'block', label: 'Thánh đỡ đòn', score: count('block', 15), detail: (s) => `Đỡ được ${s.block} đòn` },
   { id: 'combo', label: 'Vua combo', score: count('combo', 5), detail: (s) => `Combo dài nhất ${s.combo} đòn` },
@@ -25,7 +24,7 @@ const WINNER_DEFAULT = { id: 'employee', label: 'Nhân viên của tháng', deta
 const LOSER_DEFAULT = { id: 'punchbag', label: 'Bao cát của tháng', detail: 'Chịu đòn thay cả phòng' };
 
 const emptyStats = () => ({
-  punch: 0, kick: 0, sweep: 0, throw: 0, projectile: 0, block: 0, jump: 0, combo: 0,
+  punch: 0, kick: 0, sweep: 0, projectile: 0, block: 0, jump: 0, combo: 0,
   lowestWinHp: null, highestWinHp: null,
 });
 
