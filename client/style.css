@@ -146,8 +146,9 @@ html, body {
 .match-next { color: #fff; font-size: 16px; font-weight: 700; text-shadow: 2px 2px 0 #000; }
 #screen-match.tv-mode :is(.match-broken, .match-next) { font-size: clamp(14px, 1.8vw, 30px); }
 /* Màn giới thiệu trận kế tiếp. Cỡ chữ theo khung sàn để TV và điện thoại dùng chung. */
-.stage-frame { container-type: size; }
-.next-match { position: absolute; inset: 0; z-index: 24; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.6cqh; padding: 2cqh 3cqw; background: radial-gradient(ellipse at center, #1b2d50, #05070d 80%); font-weight: 700; text-align: center; }
+/* Đừng đặt container-type lên .stage-frame: trình duyệt cũ sẽ nhốt bảng kết quả (position: fixed) trong khung. */
+.next-match { position: absolute; inset: 0; z-index: 24; container-type: size; background: radial-gradient(ellipse at center, #1b2d50, #05070d 80%); font-weight: 700; text-align: center; }
+.next-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.6cqh; height: 100%; padding: 2cqh 3cqw; }
 .next-title { color: var(--gold); font-size: max(16px, 4cqw); line-height: 1.1; text-shadow: 3px 3px 0 #000; font-variant-numeric: tabular-nums; }
 .next-sides { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 3cqw; width: 100%; }
 .next-side { display: flex; flex-direction: column; align-items: center; gap: .8cqh; min-width: 0; }

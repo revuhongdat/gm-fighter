@@ -279,9 +279,9 @@ function renderArena() {
   if (step === 'break' && !watching) renderBreakHint();
 
   const missed = watching && appState.missedTurn;
-  let upNext = next.length ? `Kế tiếp: ${next[0]}` : '';
-  if (appState.queuePosition === 1) upNext = 'Sắp tới lượt bạn';
-  setLine('tv-next', watching ? (missed ? 'Bạn đã lỡ lượt' : upNext) : '');
+  const upNext = next.length ? `Kế tiếp: ${next[0]}` : '';
+  const myTurn = appState.queuePosition === 1 ? 'Sắp tới lượt bạn' : '';
+  setLine('tv-next', watching ? (missed ? 'Bạn đã lỡ lượt' : myTurn || upNext) : '');
 
   const { p1, p2 } = appState.roomPlayers;
   const intro = watching && step === 'break' && Boolean(p1 && p2);
@@ -298,7 +298,7 @@ function renderArena() {
   }
   const others = waiting > next.length ? [`+${waiting - next.length} người`] : [];
   setLine('next-queue', next.length ? `Sau đó: ${[...next, ...others].join(' · ')}` : '');
-  setLine('next-missed', missed ? 'Bạn đã lỡ lượt. Bấm Vào hàng chờ để xếp lại.' : '');
+  setLine('next-missed', missed ? 'Bạn đã lỡ lượt. Bấm Vào hàng chờ để xếp lại.' : myTurn);
   setLine('next-code', `Vào phòng bằng mã ${appState.roomCode}`);
 }
 
@@ -508,6 +508,8 @@ function syncMatchUI(state) {
   renderAwards(state, appState.netNames);
   updateResultActions();
   document.getElementById('match-over-panel').classList.remove('hidden');
+  appState.missedTurn = false; // Chỉ nhắc tới hết trận kế tiếp
+  renderArena();
 }
 
 // Đối thủ thoát hoặc về phòng chờ thì màn kết quả biến mất, nên vẫn mời lưu ảnh.

@@ -171,6 +171,40 @@ const cases = {
     return [a, b, c, d];
   },
 
+  async 'người giữ ghế chỉ phải bấm SẴN SÀNG một lần'() {
+    const [a, b, c, d] = await openRoom(['A', 'B', 'C', 'D']);
+    a.attacks = true;
+    await start(a);
+    await c.until('được gọi lên', (x) => x.slot === 'p2' && step('break')(x), 40);
+    a.send({ type: 'toggle_ready', ready: true });
+    await d.until('C vắng mặt, tới D', (x) => x.slot === 'p2', BREAK + 1);
+    d.ws.close();
+    await b.until('D thoát, tới B', (x) => x.slot === 'p2');
+    b.send({ type: 'toggle_ready', ready: true });
+    await a.until('trận hai bắt đầu ngay', matches(2), 0.5);
+    // Trận sau phải bấm lại từ đầu.
+    c.send({ type: 'join_queue' });
+    await c.until('được gọi lần nữa', (x) => x.slot === 'p2' && step('break')(x), 40);
+    assert.equal(c.room.players.p1.ready, false);
+    return [a, b, c, d];
+  },
+
+  async 'vào đánh khi màn kết quả đang mở'() {
+    const [a, b] = await openRoom(['A', 'B']);
+    a.attacks = true;
+    await start(a);
+    await a.until('có kết quả', (x) => x.room.players.p1.streak === 1, 40);
+    const late = await new Client('Muộn').open();
+    late.send({ type: 'join_room', role: 'player', code: a.code, name: 'Muộn' });
+    await late.until('nhận trận và kết quả', (x) => x.state && x.room);
+    await wait(60);
+    // match_started xoá đồng hồ trên máy khách, nên trạng thái phòng phải tới sau.
+    const types = late.msgs.map((m) => m.type);
+    assert.ok(types.lastIndexOf('room_update') > types.indexOf('match_started'), types.join(' '));
+    assert.equal(late.room.arena.step, 'result');
+    return [a, b, late];
+  },
+
   async 'hết người để gọi thì về phòng thường'() {
     const [a, b, c] = await openRoom(['A', 'B', 'C']);
     a.attacks = true;

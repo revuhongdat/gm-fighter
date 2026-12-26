@@ -215,6 +215,7 @@ function rotateRoom(room) {
   room.players = { p1: null, p2: null };
   for (const player of [p1, p2]) {
     if (!player) continue;
+    player.ready = false;
     if (player.ws !== seats.p1) seatViewer(room, player.ws, player);
     else if (player === p1) room.players.p1 = player;
     else assignSeat(room, player.ws, 'p1', player);
@@ -228,7 +229,6 @@ function rotateRoom(room) {
 function callNextPlayer(room) {
   seatNextViewer(room);
   const { p1, p2 } = room.players;
-  if (p1) p1.ready = false;
   if (p1 && p2) startArenaStep(room, 'break', BREAK_MS, () => checkBreak(room, true));
   else clearArena(room);
 }
@@ -331,9 +331,10 @@ function detachClient(ws) {
   } else if (meta.slot && room.players[meta.slot]?.ws === ws) {
     room.players[meta.slot] = null;
     const wasPlaying = room.inMatch;
-    const autoStart = wasPlaying || room.arena?.step === 'break';
+    const onBreak = room.arena?.step === 'break';
     stopRoomLoop(room);
-    if (room.players.p1) room.players.p1.ready = false;
+    // Đang nghỉ mà người được gọi thoát thì người giữ ghế không phải bấm lại.
+    if (room.players.p1 && !onBreak) room.players.p1.ready = false;
     if (meta.slot === 'p1') {
       room.aiOpponent = false;
       const guest = room.players.p2;
@@ -345,7 +346,7 @@ function detachClient(ws) {
       broadcastRoom(room, { type: 'opponent_left', slot: meta.slot });
     }
     // Trận huỷ: người ở lại giữ ghế và chuỗi, người kế tiếp lên thay.
-    if (autoStart) callNextPlayer(room);
+    if (wasPlaying || onBreak) callNextPlayer(room);
     else seatNextViewer(room);
   }
   ws._gymoMeta = null;
@@ -407,7 +408,6 @@ wss.on('connection', (ws) => {
         room.queue.add(ws);
         syncArena(room);
       }
-      publishLobby(room);
       if (room.inMatch && room.engine) {
         sendJson(ws, {
           type: 'match_started', code: room.code,
@@ -419,6 +419,8 @@ wss.on('connection', (ws) => {
         });
         sendJson(ws, { type: 'game_state', state: room.engine.getSnapshot(), events: [], spectatorCount: room.spectators.size });
       }
+      // Gửi sau match_started, vì máy khách xoá đồng hồ sàn đấu khi có trận mới.
+      publishLobby(room);
       return;
     }
 
