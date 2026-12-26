@@ -186,6 +186,7 @@ for (const fighter of FIGHTER_LIST) {
   stepFrames(m, Math.ceil((fighter.moves.special1.startup || 0) / DT));
   assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special1.projectileStyle), `${fighter.id} skill 1 lỗi`);
   stepFrames(m, 45);
+  while (m.hitstopTicks > 0) stepFrames(m, 1);
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { down: true });
@@ -193,6 +194,7 @@ for (const fighter of FIGHTER_LIST) {
   stepFrames(m, Math.ceil((fighter.moves.special2.startup || 0) / DT));
   assert.ok(m.projectiles.some((p) => p.style === fighter.moves.special2.projectileStyle), `${fighter.id} skill 2 lỗi`);
   stepFrames(m, 45);
+  while (m.hitstopTicks > 0) stepFrames(m, 1);
   m.fighters.p1.state = FighterState.IDLE;
   m.fighters.p1.rage = 100;
   stepFrames(m, 1, { super: true });
@@ -255,16 +257,17 @@ console.log('11) Giữ hướng chéo khi đang hồi đòn, tự nhảy một l
   assert.ok(m.fighters.p1.vx < 0);
 }
 
-console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick và tạo tia riêng');
+console.log('12) Đòn quật ngã khựng 9 khung, đỡ khựng 3 khung và tạo tia riêng');
 {
   const m = duel('dat', 'hoang', 125);
   stepFrames(m, 1, { special2: true });
-  const hit = stepFrames(m, 14);
+  let hit = [];
+  for (let i = 0; i < 14 && !hit.some(e => e.type === 'hit'); i += 1) hit = stepFrames(m, 1);
   assert.ok(hit.some(e => e.type === 'hit' && e.isHeavy));
   assert.ok(m.effects.some(e => e.kind === 'heavy_spark'));
   const time = m.roundTimer;
   const x = m.fighters.p2.x;
-  stepFrames(m, 4);
+  stepFrames(m, 9);
   assert.equal(m.roundTimer, time);
   assert.equal(m.fighters.p2.x, x);
   stepFrames(m, 1);
@@ -273,10 +276,11 @@ console.log('12) Đòn quật ngã khựng 4 tick, đỡ chỉ khựng 1 tick v�
 
   const guarded = duel('dat', 'hoang', 125);
   stepFrames(guarded, 1, { special2: true }, { guard: true });
-  const block = stepFrames(guarded, 14, {}, { guard: true });
+  let block = [];
+  for (let i = 0; i < 14 && !block.some(e => e.type === 'block'); i += 1) block = stepFrames(guarded, 1, {}, { guard: true });
   assert.ok(block.some(e => e.type === 'block'));
   assert.ok(guarded.effects.some(e => e.kind === 'block_spark'));
-  assert.equal(guarded.hitstopTicks, 1);
+  assert.equal(guarded.hitstopTicks, 3);
 }
 
 console.log('13) Trân Châu bắn 3 viên, có tầm giới hạn và cúi né được');

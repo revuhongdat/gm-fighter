@@ -108,7 +108,7 @@ test('combo dài giảm dần tới mức sàn', () => {
   const dealt = [];
   for (let i = 0; i < 9; i += 1) {
     const events = [];
-    m.applyHit(p1, p2, 100 / 10, 0, 0.3, 'HIGH', false, events);
+    m.applyHit(p1, p2, { damage: 10, knockback: 0, hitstun: 0.3, hitLevel: 'HIGH', knockdown: false, move: 'punch' }, events);
     dealt.push(events[0].damage);
   }
   assert.deepEqual(dealt, [10, 10, 8.5, 7, 5.5, 4.5, 3.5, 3, 3]);
@@ -147,6 +147,97 @@ test('không khoá được bằng quét chân', () => {
       count += hits(run(m, 1, input, count ? { guard: true, down: true } : {})).length;
     }
     assert.equal(count, 1, id);
+  }
+});
+
+console.log('Độ nặng và K.O.');
+
+const firstOf = (type) => (m, p1, p2 = {}) => {
+  for (let i = 0; i < 60; i += 1) {
+    const event = run(m, 1, p1, p2).find((e) => e.type === type);
+    if (event) return event;
+  }
+  assert.fail(`Không có sự kiện ${type}`);
+};
+const nextHit = firstOf('hit');
+const nextBlock = firstOf('block');
+
+test('khựng theo loại đòn', () => {
+  const light = duel();
+  nextHit(light, { punch: true });
+  assert.equal(light.hitstopTicks, 5);
+  const heavy = duel();
+  nextHit(heavy, { down: true, kick: true });
+  assert.equal(heavy.hitstopTicks, 9);
+  const blocked = duel();
+  nextBlock(blocked, { punch: true }, { guard: true });
+  assert.equal(blocked.hitstopTicks, 3);
+});
+
+test('K.O. giữ tư thế rồi mới ngã', () => {
+  const m = duel();
+  const { p1, p2 } = m.fighters;
+  p2.hp = 3;
+  nextHit(m, { punch: true });
+  assert.equal(m.hitstopTicks, 24);
+  assert.deepEqual([p2.hp, p2.state, p2.kdStage, p1.state], [0, S.KNOCKDOWN, 'LAUNCH', S.PUNCH_1]);
+  const x = p2.x;
+  run(m, 24);
+  assert.deepEqual([p2.x, p2.kdStage, p1.state], [x, 'LAUNCH', S.PUNCH_1], 'Đứng yên trong lúc khựng');
+  until(m, () => p2.kdStage !== 'LAUNCH' || p1.state === S.VICTORY);
+  assert.notEqual(p2.kdStage, 'LAUNCH', 'Người thắng chờ đối thủ chạm sàn mới ăn mừng');
+  until(m, () => p2.state === S.DEFEAT);
+  assert.deepEqual([p1.state, p2.kdStage, m.phase], [S.VICTORY, 'LIE', MatchPhase.ROUND_OVER]);
+  until(m, () => m.phase !== MatchPhase.ROUND_OVER);
+  assert.equal(m.round, 2);
+});
+
+test('hai bên cùng K.O.', () => {
+  const m = duel('dat', 'dat');
+  const { p1, p2 } = m.fighters;
+  p1.hp = 3;
+  p2.hp = 3;
+  run(m, 30, { punch: true }, { punch: true });
+  assert.equal(m.phase, MatchPhase.ROUND_OVER);
+  until(m, () => p1.state === S.DEFEAT && p2.state === S.DEFEAT);
+  assert.deepEqual([p1.kdStage, p2.kdStage], ['LIE', 'LIE']);
+  until(m, () => m.phase === MatchPhase.FIGHT);
+  assert.equal(m.round, 1);
+  assert.deepEqual([m.p1Rounds, m.p2Rounds], [0, 0]);
+});
+
+test('hết giờ', () => {
+  const m = duel();
+  m.fighters.p2.hp = 100;
+  m.roundTimer = 0.01;
+  run(m, 5);
+  assert.deepEqual([m.fighters.p1.state, m.fighters.p2.state], [S.VICTORY, S.DEFEAT]);
+});
+
+test('hết giờ khi người thua đang bay: rơi xuống rồi nằm', () => {
+  const m = duel();
+  const { p1, p2 } = m.fighters;
+  nextHit(m, { down: true, kick: true });
+  until(m, () => m.hitstopTicks === 0);
+  run(m, 5);
+  m.roundTimer = 0.01;
+  run(m, 1);
+  assert.deepEqual([m.phase, p2.state, p2.kdStage], [MatchPhase.ROUND_OVER, S.KNOCKDOWN, 'LAUNCH']);
+  until(m, () => p2.state === S.DEFEAT);
+  assert.deepEqual([p1.state, p2.y, p2.kdStage], [S.VICTORY, FLOOR_Y, 'LIE']);
+});
+
+test('move đúng loại', () => {
+  for (const [input, move] of [
+    [{ punch: true }, 'punch'],
+    [{ down: true, punch: true }, 'punch'],
+    [{ kick: true }, 'kick'],
+    [{ down: true, kick: true }, 'sweep'],
+    [{ special1: true }, 'projectile'],
+  ]) {
+    assert.equal(nextHit(duel(), input).move, move);
+    const guard = { guard: true, down: Boolean(input.down) };
+    assert.equal(nextBlock(duel(), input, guard).move, move, `đỡ ${move}`);
   }
 });
 

@@ -121,6 +121,7 @@ export class FightingEngine {
     this.shakeIntensity = 0;
     this.bannerText = `ROUND ${this.round}`;
     this.replayRound = false;
+    this.roundWinner = null;
     this.projectiles = [];
     this.effects = [];
     this.nextId = 1;
@@ -210,8 +211,7 @@ export class FightingEngine {
     }
 
     if (this.phase === MatchPhase.ROUND_OVER) {
-      this.updateFighterPhysics(this.fighters.p1);
-      this.updateFighterPhysics(this.fighters.p2);
+      this.settleRoundOver(events);
       this.phaseTimer -= DT;
       if (this.phaseTimer <= 0) {
         if (this.p1Rounds >= ROUNDS_TO_WIN || this.p2Rounds >= ROUNDS_TO_WIN) {
@@ -264,10 +264,10 @@ export class FightingEngine {
       const hit1 = this.checkMeleeHit(p1, p2);
       const hit2 = this.checkMeleeHit(p2, p1);
       if (hit1) {
-        this.applyHit(p1, p2, hit1.damage, hit1.knockback, hit1.hitstun, hit1.hitLevel, hit1.knockdown, events);
+        this.applyHit(p1, p2, hit1, events);
       }
       if (hit2) {
-        this.applyHit(p2, p1, hit2.damage, hit2.knockback, hit2.hitstun, hit2.hitLevel, hit2.knockdown, events);
+        this.applyHit(p2, p1, hit2, events);
       }
       this.updateProjectiles(events);
     }
@@ -775,6 +775,11 @@ export class FightingEngine {
     let hitstun = 0.22;
     let knockdown = false;
     let hitLevel = 'HIGH';
+    const move =
+      s === FighterState.LOW_SWEEP ? 'sweep'
+      : (s === FighterState.KICK_1 || s === FighterState.KICK_2 ||
+         s === FighterState.AIR_KICK || s === FighterState.AIR_ROUNDHOUSE) ? 'kick'
+      : 'punch';
 
     if (s === FighterState.PUNCH_2) {
       damage = cfg.stats.punchDamage + 1;
@@ -822,11 +827,14 @@ export class FightingEngine {
       hitLevel = 'OVERHEAD';
     }
 
-    return { damage, knockback, hitstun, hitLevel, knockdown };
+    return { damage, knockback, hitstun, hitLevel, knockdown, move };
   }
 
-  applyHit(attacker, defender, damage, knockback, hitstun, hitLevel, knockdown, events, projectile = null) {
+  // hit: { damage, knockback, hitstun, hitLevel, knockdown, move }
+  applyHit(attacker, defender, hit, events, projectile = null) {
     if (!this.isHittable(defender)) return;
+    const { knockback, hitstun, hitLevel, move } = hit;
+    let { damage, knockdown } = hit;
 
     const direction = projectile ? projectile.facing : attacker.facing;
     const facingAttacker = projectile
@@ -858,7 +866,7 @@ export class FightingEngine {
       defender.vx = direction * Math.abs(knockback) * 0.42;
       attacker.rage = Math.min(MAX_RAGE, attacker.rage + 4);
       defender.rage = Math.min(MAX_RAGE, defender.rage + 7);
-      this.hitstopTicks = Math.max(this.hitstopTicks, 1);
+      this.hitstopTicks = Math.max(this.hitstopTicks, COMBAT.hitstopTicks.block);
       this.effects.push({
         id: this.nextId++,
         kind: 'block_spark',
@@ -868,7 +876,7 @@ export class FightingEngine {
         life: 0.2,
         maxLife: 0.2,
       });
-      events.push({ type: 'block', slot: defender.slot, x: hitX, y: hitY });
+      events.push({ type: 'block', slot: defender.slot, move, x: hitX, y: hitY });
       return;
     }
 
@@ -881,6 +889,8 @@ export class FightingEngine {
     damage = Math.round(damage * (COMBAT.comboScale[attacker.comboCount - 1] ?? COMBAT.comboScaleMin) * 100) / 100;
     if (!projectile) attacker.hitConfirmed = true;
     defender.hp = Math.max(0, defender.hp - damage);
+    const knockout = defender.hp <= 0;
+    if (knockout) knockdown = true;
     defender.hitFlash = 0.13;
     defender.command = null;
     defender.burstRemaining = 0;
@@ -936,8 +946,9 @@ export class FightingEngine {
       this.setQuote(defender, q, 1.05);
     }
 
-    // Khựng 4 tick khi quật ngã, 2 tick khi đánh thường. Luồng nhận lệnh vẫn chạy trong lúc khựng.
-    this.hitstopTicks = Math.max(this.hitstopTicks, knockdown ? 4 : 2);
+    // Luồng nhận lệnh vẫn chạy trong lúc khựng.
+    const { ko, heavy, light } = COMBAT.hitstopTicks;
+    this.hitstopTicks = Math.max(this.hitstopTicks, knockout ? ko : knockdown ? heavy : light);
     const shakeTime = knockdown ? 0.22 : 0.09;
     if (shakeTime >= this.shakeTimer) {
       this.shakeTimer = shakeTime;
@@ -950,6 +961,7 @@ export class FightingEngine {
       defenderSlot: defender.slot,
       damage,
       isHeavy: knockdown,
+      move,
       hitLevel,
       guardBroken,
       combo: attacker.comboCount,
@@ -1015,17 +1027,7 @@ export class FightingEngine {
           p.trajectory === 'low' ? 'LOW'
           : p.trajectory === 'lob' ? 'OVERHEAD'
           : 'HIGH';
-        this.applyHit(
-          attacker,
-          defender,
-          p.damage,
-          p.knockback,
-          p.hitstun,
-          hitLevel,
-          p.knockdown,
-          events,
-          p
-        );
+        this.applyHit(attacker, defender, { ...p, hitLevel, move: 'projectile' }, events, p);
         if (p.trajectory === 'blast') {
           p.hasHit = true;
         } else if (p.trajectory === 'whip') {
@@ -1048,11 +1050,9 @@ export class FightingEngine {
     this.phase = MatchPhase.ROUND_OVER;
     this.phaseTimer = 2.0;
     this.bannerText = label;
+    this.roundWinner = winnerSlot;
     if (!winnerSlot) {
       this.replayRound = true;
-      for (const f of [this.fighters.p1, this.fighters.p2]) {
-        f.state = f.hp > 0 ? FighterState.IDLE : FighterState.DEFEAT;
-      }
       events.push({ type: 'draw', label });
       return;
     }
@@ -1060,11 +1060,40 @@ export class FightingEngine {
     else this.p2Rounds += 1;
     this.fighters.p1.roundsWon = this.p1Rounds;
     this.fighters.p2.roundsWon = this.p2Rounds;
-    this.fighters[winnerSlot].state = FighterState.VICTORY;
-    const loserSlot = winnerSlot === 'p1' ? 'p2' : 'p1';
-    this.fighters[loserSlot].state = FighterState.DEFEAT;
-    this.fighters[loserSlot].kdStage = 'LIE';
     events.push({ type: 'ko', winnerSlot, label });
+  }
+
+  // Sau khi hết khựng: người thua rơi xuống sàn rồi nằm, người thắng xong đòn rồi mới ăn mừng.
+  settleRoundOver(events) {
+    const { p1, p2 } = this.fighters;
+    for (const f of [p1, p2]) {
+      if (f.state === FighterState.VICTORY || f.state === FighterState.DEFEAT) {
+        this.updateFighterPhysics(f);
+        continue;
+      }
+      const opponent = f === p1 ? p2 : p1;
+      const lost = f.hp <= 0 || this.roundWinner === opponent.slot;
+      if (f.state === FighterState.KNOCKDOWN) this.updateKnockdown(f, events);
+      else this.updateFighterPhysics(f);
+
+      if (lost) {
+        if (f.state !== FighterState.KNOCKDOWN || f.kdStage === 'LIE' || f.kdStage === 'WAKEUP') {
+          f.state = FighterState.DEFEAT;
+          f.kdStage = 'LIE';
+        }
+        continue;
+      }
+      if (f.state === FighterState.KNOCKDOWN) continue;
+      f.stateTime += DT;
+      if (f.y < FLOOR_Y) continue;
+      const opponentFalling = opponent.state === FighterState.KNOCKDOWN && opponent.kdStage === 'LAUNCH';
+      if (this.roundWinner === f.slot && !opponentFalling) {
+        f.state = FighterState.VICTORY;
+        f.stateTime = 0;
+      } else if (f.stateTime >= f.stateDuration) {
+        f.state = FighterState.IDLE;
+      }
+    }
   }
 
   updateFighterPhysics(f) {

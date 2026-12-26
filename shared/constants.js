@@ -48,6 +48,7 @@ export const COMBAT = {
   comboScaleMin: 0.3,
   maxLaunches: 2,     // Số lần hất tung tối đa trong một combo
   chainOnHit: 0.17,   // Giây sớm nhất để nối J-J-J và K-K khi đòn trước đã trúng
+  hitstopTicks: { light: 5, heavy: 9, block: 3, ko: 24 },
 };
 
 // Trạng thái nhân vật (Võ thuật tay không + Đánh dưới + Nhảy đá các kiểu + 2 Skill + Ngã sàn 4 pha)
