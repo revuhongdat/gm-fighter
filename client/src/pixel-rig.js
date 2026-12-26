@@ -1,4 +1,4 @@
-import { FighterState } from '/shared/constants.js?v=match1';
+import { FighterState } from '/shared/constants.js?v=arena1';
 
 /**
  * Bảng màu & kiểu dáng trang phục chuẩn của cả 12 nhân vật.

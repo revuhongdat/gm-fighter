@@ -1,4 +1,4 @@
-import { MAX_HP } from './constants.js?v=match1';
+import { MAX_HP } from './constants.js?v=arena1';
 
 const shownHp = (hp) => Math.max(1, Math.round(hp));
 // Đếm so với mốc: từ 1 điểm trở lên mới được xét.

@@ -117,6 +117,8 @@ html, body {
 .cpu-chooser .cpu-levels button { min-width: 64px; padding: 7px 14px; font: 700 14px 'Chakra Petch', sans-serif; }
 .cpu-levels button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #111827; }
 .select-hint { color: var(--muted); font-size: 13px; }
+#screen-select .select-hint.counting { color: #fff; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#screen-select .select-hint.urgent { color: #111827; background: var(--gold); border-radius: 999px; padding: 5px 14px; font-size: 14px; font-weight: 700; text-align: center; text-wrap: balance; }
 .select-actions { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 8px; }
 .stage-btn { min-width: 190px; }
 .stage-btn b { color: var(--gold); }
@@ -126,6 +128,10 @@ html, body {
 #screen-match { background: #05070d; align-items: center; justify-content: center; padding: 8px 12px; gap: 8px; }
 #screen-match.tv-mode { padding: 0; gap: 0; }
 .tv-live-badge { position: absolute; top: 13.5%; left: 50%; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 10px; background: rgba(15,23,42,.88); border: 2px solid #ef4444; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; }
+/* Đọc được từ xa khi chiếu lên TV. */
+#screen-match.tv-mode:not(.touch-ui) .tv-live-badge { font-size: clamp(12px, 1.25vw, 26px); }
+#screen-match.tv-mode:not(.touch-ui) .tv-next { max-width: 16vw; }
+.tv-next { color: var(--gold); max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; animation: pulseDot 1s infinite; }
 @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 .stage-frame { position: relative; width: 100%; max-width: calc((100vh - 76px) * 16 / 9); flex-shrink: 0; aspect-ratio: 16 / 9; background: #000; border: 3px solid #334155; box-shadow: 0 12px 45px rgba(0,0,0,.8); overflow: hidden; }
@@ -136,6 +142,25 @@ html, body {
 #pause-panel { justify-content: center; padding: 0; }
 .match-over-title { font-size: clamp(26px, 4vw, 44px); font-weight: 700; color: var(--gold); text-shadow: 3px 3px 0 #000, 0 0 20px rgba(245,197,66,.8); }
 .match-over-quote { background: rgba(15,23,42,.9); border: 2px solid var(--gold); padding: 6px 16px; border-radius: 999px; font-size: 16px; font-weight: 700; max-width: 85%; text-align: center; }
+.match-broken { color: #fdba74; font-size: 16px; font-weight: 700; text-shadow: 2px 2px 0 #000; text-align: center; }
+.match-next { color: #fff; font-size: 16px; font-weight: 700; text-shadow: 2px 2px 0 #000; }
+#screen-match.tv-mode :is(.match-broken, .match-next) { font-size: clamp(14px, 1.8vw, 30px); }
+/* Màn giới thiệu trận kế tiếp. Cỡ chữ theo khung sàn để TV và điện thoại dùng chung. */
+.stage-frame { container-type: size; }
+.next-match { position: absolute; inset: 0; z-index: 24; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.6cqh; padding: 2cqh 3cqw; background: radial-gradient(ellipse at center, #1b2d50, #05070d 80%); font-weight: 700; text-align: center; }
+.next-title { color: var(--gold); font-size: max(16px, 4cqw); line-height: 1.1; text-shadow: 3px 3px 0 #000; font-variant-numeric: tabular-nums; }
+.next-sides { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 3cqw; width: 100%; }
+.next-side { display: flex; flex-direction: column; align-items: center; gap: .8cqh; min-width: 0; }
+.next-side img { width: 34cqh; aspect-ratio: 1; object-fit: cover; border: max(2px, .35cqw) solid #ef4444; border-radius: 10%; image-rendering: pixelated; }
+.next-side.p2 img { border-color: #3b82f6; }
+.next-side strong { display: flex; justify-content: center; max-width: 100%; white-space: pre; color: #fff; font-size: max(13px, 2.8cqw); }
+.next-side strong span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.next-side small { color: #cbd5e1; font-size: max(11px, 1.6cqw); }
+.next-vs { color: var(--gold); font-size: max(18px, 5cqw); }
+.next-queue, .next-missed { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; font-size: max(12px, 1.9cqw); }
+.next-missed { color: #fdba74; white-space: normal; }
+.next-code { color: #7dd3fc; font-size: max(12px, 1.9cqw); }
+.stage-frame:has(.next-match:not(.hidden)) .tv-live-badge { display: none; }
 .match-awards { display: flex; gap: 10px; justify-content: center; width: min(94%, 640px); }
 .match-award { flex: 1 1 0; min-width: 0; background: rgba(15,23,42,.92); border: 2px solid #64748b; border-radius: 10px; padding: 6px 10px; text-align: center; }
 .match-award.winner { border-color: var(--gold); }
@@ -148,6 +173,8 @@ html, body {
 #screen-match.tv-mode .match-awards { width: min(94%, max(60vw, 560px)); max-width: none; }
 .card-toast { position: fixed; top: 78px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 16px); padding: 8px 10px; background: #111827; border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.7); font-size: 14px; font-weight: 700; }
 .card-toast .arcade-btn { min-height: 44px; padding: 6px 12px; }
+/* Xoay ngang thì nằm đè tiêu đề, chừa lưới tướng để kịp chọn. */
+@media (orientation: landscape) and (max-height: 500px) { .card-toast { top: 3px; padding: 2px 8px; } }
 .match-over-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
 .match-footer { width: 100%; max-width: 1280px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .controls-bar { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #cbd5e1; }

@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=match1" />
-  <link rel="stylesheet" href="/mobile-lobby.css?v=match1" />
-  <link rel="stylesheet" href="/touch.css?v=match1" />
+  <link rel="stylesheet" href="/style.css?v=arena1" />
+  <link rel="stylesheet" href="/mobile-lobby.css?v=arena1" />
+  <link rel="stylesheet" href="/touch.css?v=arena1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -126,6 +126,7 @@
           <span class="live-dot"></span><span>LIVE TV</span>
           <span id="tv-room-code"></span>
           <span class="tv-spec">👁 <b id="tv-spec-count">0</b></span>
+          <span id="tv-next" class="tv-next hidden"></span>
         </div>
 
         <canvas id="game-canvas" width="1280" height="720"></canvas>
@@ -142,13 +143,35 @@
         <div id="match-over-panel" class="match-over-panel hidden">
           <div id="match-over-title" class="match-over-title">VICTORY!</div>
           <div id="match-over-quote" class="match-over-quote"></div>
+          <div id="match-broken" class="match-broken hidden"></div>
           <div id="match-awards" class="match-awards"></div>
+          <div id="match-next" class="match-next hidden"></div>
           <div class="match-over-actions">
             <button id="btn-rematch" class="arcade-btn primary">ĐẤU LẠI</button>
             <button id="btn-back-lobby" class="arcade-btn secondary">CHỌN TƯỚNG</button>
             <button id="btn-save-card" class="arcade-btn small-btn ghost-solid">LƯU ẢNH</button>
             <button id="btn-match-menu" class="arcade-btn small-btn ghost-solid">MENU</button>
           </div>
+        </div>
+
+        <div id="next-match-panel" class="next-match hidden">
+          <div id="next-title" class="next-title"></div>
+          <div class="next-sides">
+            <div class="next-side p1">
+              <img id="next-p1-portrait" alt="" />
+              <strong><span id="next-p1-name"></span><b id="next-p1-streak"></b></strong>
+              <small id="next-p1-ready"></small>
+            </div>
+            <div class="next-vs">VS</div>
+            <div class="next-side p2">
+              <img id="next-p2-portrait" alt="" />
+              <strong><span id="next-p2-name"></span><b id="next-p2-streak"></b></strong>
+              <small id="next-p2-ready"></small>
+            </div>
+          </div>
+          <div id="next-missed" class="next-missed hidden"></div>
+          <div id="next-queue" class="next-queue hidden"></div>
+          <div id="next-code" class="next-code"></div>
         </div>
 
         <div id="disconnect-panel" class="match-over-panel hidden">
@@ -197,6 +220,6 @@
       </div>
     </section>
   </div>
-  <script type="module" src="/src/main.js?v=match1"></script>
+  <script type="module" src="/src/main.js?v=arena1"></script>
 </body>
 </html>

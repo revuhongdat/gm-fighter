@@ -1,14 +1,14 @@
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=match1';
-import { blendFrames, NetworkFrames } from './motion.js?v=match1';
-import { pickDialogue } from '/shared/dialogue.js?v=match1';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=match1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
-import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=match1';
-import { SoundEngine } from './audio.js?v=match1';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=arena1';
+import { blendFrames, NetworkFrames } from './motion.js?v=arena1';
+import { pickDialogue } from '/shared/dialogue.js?v=arena1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=arena1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=arena1';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=arena1';
+import { SoundEngine } from './audio.js?v=arena1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=match1';
-import { cardFileName, drawResultCard } from './result-card.js?v=match1';
-import { TouchControls, touchLayout } from './touch.js?v=match1';
+import { GameRenderer } from './renderer.js?v=arena1';
+import { cardFileName, drawResultCard } from './result-card.js?v=arena1';
+import { TouchControls, touchLayout } from './touch.js?v=arena1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -61,6 +61,10 @@ const appState = {
   stageChoice: loadStageChoice(),
   roomStageChoice: RANDOM_STAGE,
   lastStage: null,
+  arena: {}, // Đếm ngược giữa hai trận: { step, endsAt, next, waiting }
+  broken: null,
+  missedTurn: false,
+  answeredCall: false, // P2 đã chọn tướng hoặc sẵn sàng nên không bị mất lượt
 };
 
 const pressedKeys = new Set();
@@ -140,6 +144,9 @@ const net = new NetworkClient((msg) => {
     appState.mySlot = msg.slot;
     appState.ready = false;
     appState.queuePosition = 0;
+    appState.missedTurn = Boolean(msg.missedTurn);
+    appState.answeredCall = false;
+    appState.arena = {};
     appState.netFrames = new NetworkFrames(3);
     stopRenderLoop();
     appState.mode = msg.role === 'spectator' ? 'spectator' : 'online';
@@ -158,6 +165,8 @@ const net = new NetworkClient((msg) => {
     appState.roomCpuLevel = msg.aiLevel;
     appState.roomStageChoice = msg.stage;
     appState.roomPlayers = msg.players;
+    appState.arena = { ...msg.arena, endsAt: performance.now() + 1000 * (msg.arena?.secondsLeft || 0) };
+    appState.broken = msg.broken || null;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
     if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
     if (msg.players.p2) appState.p2Pick = msg.players.p2.fighterId;
@@ -172,11 +181,14 @@ const net = new NetworkClient((msg) => {
     }
     if (screens.select.classList.contains('active')) renderSelectScreen();
     if (appState.showedResult) updateResultActions();
+    renderArena();
     return;
   }
   if (msg.type === 'queue_status') {
     appState.queuePosition = msg.position;
+    if (msg.position) appState.missedTurn = false;
     updateRoomBadges();
+    renderArena();
     return;
   }
   if (msg.type === 'match_started') {
@@ -187,7 +199,10 @@ const net = new NetworkClient((msg) => {
     renderer.loadAssets([msg.p1FighterId, msg.p2FighterId], msg.stage);
     document.getElementById('match-over-panel').classList.add('hidden');
     document.getElementById('disconnect-panel').classList.add('hidden');
+    appState.arena.step = null;
+    appState.broken = null;
     enterMatchScreen(appState.mode === 'spectator');
+    renderArena();
     return;
   }
   if (msg.type === 'game_state') {
@@ -231,6 +246,72 @@ function updateRoomBadges() {
   tvBadge.classList.toggle('hidden', !(appState.mode === 'spectator' || (appState.mode === 'online' && screens.match.classList.contains('active'))));
 }
 
+const secondsLeft = () => Math.max(0, Math.ceil((appState.arena.endsAt - performance.now()) / 1000));
+
+function setLine(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.toggle('hidden', !text);
+}
+
+function streakLabel(slot) {
+  const streak = (!appState.localEngine && appState.roomPlayers[slot]?.streak) || 0;
+  return streak >= 2 ? ` 🔥 ${streak}` : '';
+}
+// Tên trên thanh máu. Danh hiệu và ảnh kết quả vẫn dùng tên gốc.
+const hudNames = () => ({
+  p1: appState.netNames.p1 + streakLabel('p1'),
+  p2: appState.netNames.p2 + streakLabel('p2'),
+});
+
+let arenaClock = null;
+
+// Mọi chữ phụ thuộc sàn đấu. Tự gọi lại để đếm lùi khi đang nghỉ giữa hai trận.
+function renderArena() {
+  const { step, next = [], waiting = 0 } = appState.arena;
+  const { broken } = appState;
+  const watching = appState.mode === 'spectator';
+  clearTimeout(arenaClock);
+  if (step) arenaClock = setTimeout(renderArena, 250);
+
+  setLine('match-broken', broken ? `${broken.by} chặn chuỗi ${broken.count} trận của ${broken.from}` : '');
+  setLine('match-next', step === 'result' ? `Trận kế tiếp sau ${secondsLeft()}` : '');
+  if (step === 'break' && !watching) renderBreakHint();
+
+  const missed = watching && appState.missedTurn;
+  let upNext = next.length ? `Kế tiếp: ${next[0]}` : '';
+  if (appState.queuePosition === 1) upNext = 'Sắp tới lượt bạn';
+  setLine('tv-next', watching ? (missed ? 'Bạn đã lỡ lượt' : upNext) : '');
+
+  const { p1, p2 } = appState.roomPlayers;
+  const intro = watching && step === 'break' && Boolean(p1 && p2);
+  document.getElementById('next-match-panel').classList.toggle('hidden', !intro);
+  if (!intro) return;
+  setLine('next-title', `TRẬN KẾ TIẾP · ${secondsLeft()}`);
+  for (const [slot, player] of [['p1', p1], ['p2', p2]]) {
+    const portrait = document.getElementById(`next-${slot}-portrait`);
+    const { assets } = getFighterConfig(player.fighterId);
+    if (portrait.getAttribute('src') !== assets.portrait) portrait.src = assets.portrait;
+    setLine(`next-${slot}-name`, player.name);
+    setLine(`next-${slot}-streak`, streakLabel(slot));
+    setLine(`next-${slot}-ready`, player.ready ? 'ĐÃ SẴN SÀNG' : 'ĐANG CHỌN…');
+  }
+  const others = waiting > next.length ? [`+${waiting - next.length} người`] : [];
+  setLine('next-queue', next.length ? `Sau đó: ${[...next, ...others].join(' · ')}` : '');
+  setLine('next-missed', missed ? 'Bạn đã lỡ lượt. Bấm Vào hàng chờ để xếp lại.' : '');
+  setLine('next-code', `Vào phòng bằng mã ${appState.roomCode}`);
+}
+
+function renderBreakHint() {
+  const mustAnswer = appState.mySlot === 'p2' && !appState.answeredCall;
+  const hint = document.getElementById('select-hint');
+  hint.classList.add('counting');
+  hint.classList.toggle('urgent', mustAnswer);
+  hint.textContent = mustAnswer
+    ? `Chọn tướng hoặc bấm SẴN SÀNG để nhận lượt · ${secondsLeft()}`
+    : `Trận bắt đầu sau ${secondsLeft()}`;
+}
+
 const currentStageChoice = () =>
   (appState.mode === 'online' ? appState.roomStageChoice : appState.stageChoice);
 
@@ -265,6 +346,7 @@ function renderSelectScreen() {
       sound.unlock();
       sound.officeClick();
       if (appState.mode === 'online') {
+        appState.answeredCall = true;
         net.send({ type: 'select_fighter', fighterId: f.id });
       } else if (appState.mode === 'ai') {
         appState.p1Pick = f.id;
@@ -298,15 +380,18 @@ function renderSelectScreen() {
   stageButton.classList.toggle('hidden', STAGES.length < 2);
   stageButton.disabled = isOnline && appState.mySlot !== 'p1';
   const hint = document.getElementById('select-hint');
+  const inBreak = isOnline && appState.arena.step === 'break';
+  hint.classList.remove('counting', 'urgent');
   document.getElementById('btn-ready').classList.toggle('hidden', !isOnline);
-  document.getElementById('ai-room-toggle-wrap').classList.toggle('hidden', !(isOnline && appState.mySlot === 'p1'));
+  document.getElementById('ai-room-toggle-wrap').classList.toggle('hidden', !(isOnline && appState.mySlot === 'p1' && !inBreak));
   document.getElementById('chk-room-ai').checked = appState.aiInRoom;
 
   const btnStart = document.getElementById('btn-start-match');
   if (isOnline) {
     hint.innerHTML = `Bạn ở vị trí <b>${appState.mySlot?.toUpperCase() || 'KHÁN GIẢ'}</b> — mã phòng <b>${appState.roomCode}</b>`;
     document.getElementById('btn-ready').textContent = appState.ready ? 'HUỶ SẴN SÀNG' : 'SẴN SÀNG ✔';
-    btnStart.classList.toggle('hidden', appState.mySlot !== 'p1');
+    btnStart.classList.toggle('hidden', appState.mySlot !== 'p1' || inBreak);
+    if (inBreak) renderBreakHint();
   } else if (appState.mode === 'ai') {
     hint.innerHTML = 'Chọn tướng của bạn · dùng <b>‹ ›</b> để đổi đối thủ CPU';
     btnStart.classList.remove('hidden');
@@ -482,7 +567,7 @@ function updateResultActions() {
   const hasQueue = appState.mode === 'online' && appState.queueCount > 0;
   const guestWaiting = hasQueue && appState.mySlot !== 'p1';
   const rematch = document.getElementById('btn-rematch');
-  rematch.textContent = hasQueue ? 'TRẬN KẾ TIẾP' : 'ĐẤU LẠI';
+  rematch.textContent = hasQueue ? 'TIẾP LUÔN' : 'ĐẤU LẠI';
   rematch.classList.toggle('hidden', isSpec || guestWaiting);
   document.getElementById('btn-back-lobby').classList.toggle('hidden', isSpec || hasQueue);
   document.getElementById('btn-save-card').classList.toggle('hidden', !appState.result);
@@ -515,12 +600,12 @@ function startRenderLoop() {
         current = engine.getSnapshot();
         appState.accumulator -= DT;
       }
-      renderer.render(blendFrames(previous, current, appState.accumulator / DT), appState.netNames, nowSec);
+      renderer.render(blendFrames(previous, current, appState.accumulator / DT), hudNames(), nowSec);
       syncMatchUI(current);
     } else {
       const frame = appState.netFrames.sample(now);
       if (frame) {
-        renderer.render(frame, appState.netNames, nowSec);
+        renderer.render(frame, hudNames(), nowSec);
         syncMatchUI(frame);
       } else {
         const ctx = canvas.getContext('2d');
@@ -553,6 +638,10 @@ function leaveToTitle() {
   appState.localEngine = null;
   appState.netFrames = new NetworkFrames();
   appState.aiInRoom = false;
+  appState.arena = {};
+  appState.broken = null;
+  appState.missedTurn = false;
+  renderArena();
   screens.match.classList.remove('tv-mode');
   document.getElementById('tv-live-badge').classList.add('hidden');
 }
@@ -760,6 +849,7 @@ document.getElementById('chk-room-ai').addEventListener('change', (e) => {
 document.getElementById('btn-ready').addEventListener('click', () => {
   sound.unlock();
   appState.ready = !appState.ready;
+  appState.answeredCall = true;
   net.send({ type: 'toggle_ready', ready: appState.ready });
   renderSelectScreen();
 });

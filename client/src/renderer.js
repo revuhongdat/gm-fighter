@@ -1,8 +1,8 @@
-import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=match1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
-import { STAGES } from '/shared/stages.js?v=match1';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=match1';
-import { PixelRig } from './pixel-rig.js?v=match1';
+import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=arena1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=arena1';
+import { STAGES } from '/shared/stages.js?v=arena1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=arena1';
+import { PixelRig } from './pixel-rig.js?v=arena1';
 
 const CALLOUT_COLORS = { 'LOW BREAK!': '#38bdf8', 'VẬT!': '#ff7135', 'GỠ VẬT!': '#66e3ff' };
 
