@@ -117,8 +117,11 @@ html, body {
 .cpu-chooser .cpu-levels button { min-width: 64px; padding: 7px 14px; font: 700 14px 'Chakra Petch', sans-serif; }
 .cpu-levels button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #111827; }
 .select-hint { color: var(--muted); font-size: 13px; }
-.select-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.ai-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.select-actions { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 8px; }
+.stage-btn { min-width: 190px; }
+.stage-btn b { color: var(--gold); }
+.stage-btn:disabled { opacity: .75; cursor: default; }
+.ai-toggle { flex-basis: 100%; justify-content: center; display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 
 #screen-match { background: #05070d; align-items: center; justify-content: center; padding: 8px 12px; gap: 8px; }
 #screen-match.tv-mode { padding: 0; gap: 0; }

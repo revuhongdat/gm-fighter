@@ -5,6 +5,7 @@ import { MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 import { FIGHTER_LINES, pickDialogue } from '../shared/dialogue.js';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '../shared/stages.js';
 import { cardFileName } from '../client/src/result-card.js';
 
 const failures = [];
@@ -227,6 +228,39 @@ test('tên file ảnh kết quả', () => {
   });
   assert.equal(cardFileName(state('dat', 2, 'hoang', 1, 'p1')), 'gymo-dat-2-1-hoang.png');
   assert.equal(cardFileName(state('dat', 0, 'hoang', 2, 'p2')), 'gymo-hoang-2-0-dat.png');
+});
+
+console.log('Sàn đấu');
+
+const FOUR = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+
+test('ngẫu nhiên không lặp sàn vừa đấu', () => {
+  const seen = new Set();
+  let previous = null;
+  for (let i = 0; i < 200; i += 1) {
+    const stage = pickStage(RANDOM_STAGE, previous, Math.random, FOUR);
+    assert.notEqual(stage, previous);
+    seen.add(stage);
+    previous = stage;
+  }
+  assert.equal(seen.size, 4);
+  assert.equal(pickStage(RANDOM_STAGE, 'a', () => 0.99, FOUR), 'd');
+});
+
+test('chọn đích danh thì được lặp lại', () => {
+  assert.equal(pickStage('b', 'b', Math.random, FOUR), 'b');
+});
+
+test('chỉ có một sàn', () => {
+  assert.equal(pickStage(RANDOM_STAGE, 'a', Math.random, FOUR.slice(0, 1)), 'a');
+});
+
+test('giá trị lạ', () => {
+  for (const value of ['constructor', '', null, undefined, 3]) {
+    assert.equal(isStageChoice(value), false);
+    assert.ok(STAGES.some((s) => s.id === pickStage(value)));
+  }
+  assert.ok(isStageChoice(RANDOM_STAGE) && isStageChoice('gymo'));
 });
 
 if (failures.length) {

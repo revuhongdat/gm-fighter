@@ -3,6 +3,7 @@ import { blendFrames, NetworkFrames } from './motion.js?v=match1';
 import { pickDialogue } from '/shared/dialogue.js?v=match1';
 import { FightingEngine, computeAIInput } from '/shared/engine.js?v=match1';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=match1';
 import { SoundEngine } from './audio.js?v=match1';
 import { NetworkClient } from './network.js?v=rooms1';
 import { GameRenderer } from './renderer.js?v=match1';
@@ -19,6 +20,13 @@ function loadCpuLevel() {
     const saved = localStorage.getItem('gymo-cpu-level');
     return isCpuLevel(saved) ? saved : DEFAULT_CPU_LEVEL;
   } catch { return DEFAULT_CPU_LEVEL; }
+}
+
+function loadStageChoice() {
+  try {
+    const saved = localStorage.getItem('gymo-stage');
+    return isStageChoice(saved) ? saved : RANDOM_STAGE;
+  } catch { return RANDOM_STAGE; }
 }
 
 const appState = {
@@ -50,6 +58,9 @@ const appState = {
   cpuChosen: false,
   cpuLevel: loadCpuLevel(),
   roomCpuLevel: DEFAULT_CPU_LEVEL,
+  stageChoice: loadStageChoice(),
+  roomStageChoice: RANDOM_STAGE,
+  lastStage: null,
 };
 
 const pressedKeys = new Set();
@@ -144,6 +155,7 @@ const net = new NetworkClient((msg) => {
     appState.queueCount = msg.queueCount || 0;
     appState.aiInRoom = Boolean(msg.aiOpponent);
     appState.roomCpuLevel = msg.aiLevel;
+    appState.roomStageChoice = msg.stage;
     appState.roomPlayers = msg.players;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
     if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
@@ -170,7 +182,7 @@ const net = new NetworkClient((msg) => {
     appState.netNames = { p1: msg.p1Name || 'P1', p2: msg.p2Name || 'P2' };
     appState.spectatorCount = msg.spectatorCount || 0;
     appState.netFrames = new NetworkFrames(appState.mode === 'spectator' ? 3 : 1.5);
-    renderer.loadAssets([msg.p1FighterId, msg.p2FighterId]);
+    renderer.loadAssets([msg.p1FighterId, msg.p2FighterId], msg.stage);
     document.getElementById('match-over-panel').classList.add('hidden');
     document.getElementById('disconnect-panel').classList.add('hidden');
     enterMatchScreen(appState.mode === 'spectator');
@@ -215,6 +227,9 @@ function updateRoomBadges() {
     : 'Vào hàng chờ';
   tvBadge.classList.toggle('hidden', !(appState.mode === 'spectator' || (appState.mode === 'online' && screens.match.classList.contains('active'))));
 }
+
+const currentStageChoice = () =>
+  (appState.mode === 'online' ? appState.roomStageChoice : appState.stageChoice);
 
 function renderSelectScreen() {
   const grid = document.getElementById('roster-grid');
@@ -274,6 +289,11 @@ function renderSelectScreen() {
   for (const btn of document.querySelectorAll('[data-cpu-level]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.cpuLevel === cpuLevel));
   }
+  const stageButton = document.getElementById('btn-stage');
+  const stage = STAGES.find((s) => s.id === currentStageChoice());
+  document.getElementById('stage-name').textContent = stage ? stage.name : 'Ngẫu nhiên';
+  stageButton.classList.toggle('hidden', STAGES.length < 2);
+  stageButton.disabled = isOnline && appState.mySlot !== 'p1';
   const hint = document.getElementById('select-hint');
   document.getElementById('btn-ready').classList.toggle('hidden', !isOnline);
   document.getElementById('ai-room-toggle-wrap').classList.toggle('hidden', !(isOnline && appState.mySlot === 'p1'));
@@ -376,7 +396,8 @@ function startLocalMatch() {
     p1: appState.myName || 'P1',
     p2: appState.mode === 'ai' ? `CPU · ${CPU_LEVELS[appState.cpuLevel].label}` : 'P2',
   };
-  renderer.loadAssets([appState.p1Pick, appState.p2Pick]);
+  appState.lastStage = pickStage(appState.stageChoice, appState.lastStage);
+  renderer.loadAssets([appState.p1Pick, appState.p2Pick], appState.lastStage);
   enterMatchScreen(false);
 }
 
@@ -593,6 +614,17 @@ for (const [id, { label }] of Object.entries(CPU_LEVELS)) {
   });
   document.getElementById('cpu-levels').append(btn);
 }
+
+document.getElementById('btn-stage').addEventListener('click', () => {
+  sound.unlock();
+  sound.officeClick();
+  const choices = [RANDOM_STAGE, ...STAGES.map((s) => s.id)];
+  const stage = choices[(choices.indexOf(currentStageChoice()) + 1) % choices.length];
+  if (appState.mode === 'online') { net.send({ type: 'select_stage', stage }); return; }
+  appState.stageChoice = stage;
+  try { localStorage.setItem('gymo-stage', stage); } catch { /* Vẫn dùng được trong phiên này. */ }
+  renderSelectScreen();
+});
 
 document.getElementById('btn-mode-ai').addEventListener('click', () => {
   sound.unlock();

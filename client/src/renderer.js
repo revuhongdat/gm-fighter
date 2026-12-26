@@ -1,5 +1,6 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=match1';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
+import { STAGES } from '/shared/stages.js?v=match1';
 import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=match1';
 import { PixelRig } from './pixel-rig.js?v=match1';
 
@@ -10,6 +11,7 @@ export class GameRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.images = { stage: null, fighters: {} };
+    this.stageId = null;
     this.loads = new Map();
     this.rig = new PixelRig();
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19,7 +21,7 @@ export class GameRenderer {
     }).observe(canvas);
   }
 
-  async loadAssets(ids = []) {
+  async loadAssets(ids = [], stageId = STAGES[0].id) {
     const targetIds = ids && ids.length > 0 ? ids : FIGHTER_LIST.map((f) => f.id);
     const load = (src) => {
       if (!this.loads.has(src)) {
@@ -34,7 +36,13 @@ export class GameRenderer {
       return this.loads.get(src);
     };
 
-    const stage = load('/assets/stage_gymo.jpg').then((img) => { this.images.stage = img; });
+    if (stageId !== this.stageId) {
+      this.stageId = stageId;
+      this.images.stage = null;
+    }
+    if (!ids.length) for (const { image } of STAGES) load(image); // Mở game: tải sẵn mọi sàn
+    const stageImage = (STAGES.find((s) => s.id === stageId) || STAGES[0]).image;
+    const stage = load(stageImage).then((img) => { if (this.stageId === stageId) this.images.stage = img; });
     const tasks = [...new Set(targetIds)].filter((id) => !this.images.fighters[id]).map(async (id) => {
       const entries = Object.entries(getFighterConfig(id).assets);
       const sprites = await Promise.all(entries.map(async ([name, url]) => [name, await load(url)]));

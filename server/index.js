@@ -8,6 +8,7 @@ import { CPU_LEVELS, DEFAULT_CPU_LEVEL, MatchPhase, TICK_RATE, emptyInput, isCpu
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { pickDialogue } from '../shared/dialogue.js';
 import { FIGHTERS, FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
+import { RANDOM_STAGE, isStageChoice, pickStage } from '../shared/stages.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,6 +99,7 @@ function serializeRoomLobby(room) {
     inMatch: room.inMatch,
     aiOpponent: room.aiOpponent,
     aiLevel: room.aiLevel,
+    stage: room.stageChoice,
     spectatorCount: room.spectators.size,
     hostName: room.players.p1?.name || '',
     openSlots: room.inMatch ? 0 : Number(!room.players.p1) + Number(!room.players.p2 && !room.aiOpponent),
@@ -174,6 +176,7 @@ function startRoomMatch(room) {
 
   stopRoomLoop(room);
   room.engine = new FightingEngine(p1Id, p2Id, { dialogue: pickDialogue(p1Id, p2Id) });
+  room.stageId = pickStage(room.stageChoice, room.stageId);
   room.inMatch = true;
   room.inputs = { p1: emptyInput(), p2: emptyInput() };
   room.inputQueue = { p1: [], p2: [] };
@@ -183,6 +186,7 @@ function startRoomMatch(room) {
     code: room.code,
     p1FighterId: p1Id,
     p2FighterId: p2Id,
+    stage: room.stageId,
     p1Name: room.players.p1?.name || 'P1',
     p2Name: room.aiOpponent ? cpuName(room) : room.players.p2?.name || 'P2',
     spectatorCount: room.spectators.size,
@@ -274,6 +278,7 @@ wss.on('connection', (ws) => {
       const room = {
         code, players: { p1: null, p2: null }, spectators: new Set(), queue: new Set(),
         inMatch: false, aiOpponent: false, aiFighterId: 'hoang', aiLevel: DEFAULT_CPU_LEVEL,
+        stageChoice: RANDOM_STAGE, stageId: null, // stageId: sàn của trận gần nhất
         engine: null, inputs: { p1: emptyInput(), p2: emptyInput() }, timer: null,
       };
       rooms.set(code, room);
@@ -318,6 +323,7 @@ wss.on('connection', (ws) => {
         sendJson(ws, {
           type: 'match_started', code: room.code,
           p1FighterId: room.engine.p1FighterId, p2FighterId: room.engine.p2FighterId,
+          stage: room.stageId,
           p1Name: room.players.p1?.name || 'P1',
           p2Name: room.aiOpponent ? cpuName(room) : room.players.p2?.name || 'P2',
           spectatorCount: room.spectators.size,
@@ -355,6 +361,9 @@ wss.on('connection', (ws) => {
     } else if (msg.type === 'select_cpu' && meta.slot === 'p1' && room.aiOpponent && !room.inMatch) {
       if (typeof msg.fighterId === 'string' && Object.hasOwn(FIGHTERS, msg.fighterId)) room.aiFighterId = msg.fighterId;
       if (isCpuLevel(msg.level)) room.aiLevel = msg.level;
+      publishLobby(room);
+    } else if (msg.type === 'select_stage' && meta.slot === 'p1' && !room.inMatch && isStageChoice(msg.stage)) {
+      room.stageChoice = msg.stage;
       publishLobby(room);
     } else if (msg.type === 'toggle_ready' && meta.role === 'player' && room.players[meta.slot]) {
       room.players[meta.slot].ready = Boolean(msg.ready);

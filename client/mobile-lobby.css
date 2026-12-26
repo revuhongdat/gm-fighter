@@ -139,7 +139,9 @@
     gap: 6px;
   }
   #screen-select .select-actions .arcade-btn { font-size: 13px; min-height: 46px; padding: 8px 10px; text-align: center; flex: 1 0 auto; }
-  #screen-select .ai-toggle { flex-basis: 100%; justify-content: center; min-height: 40px; font-size: 13px; }
+  #screen-select .select-actions .stage-btn { flex: 1 1 96px; min-width: 0; min-height: 44px; padding: 4px 6px; flex-direction: column; gap: 0; line-height: 1.2; }
+  #screen-select .stage-btn b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #screen-select .ai-toggle { flex: 1 1 56%; justify-content: center; min-height: 40px; font-size: 13px; }
   #screen-select .ai-toggle input { width: 20px; height: 20px; accent-color: var(--gold); }
 }
 
@@ -149,6 +151,7 @@
   #screen-select .spec-pill { white-space: normal; }
   #screen-select .roster-card img { max-height: 9.5dvh; object-position: 50% 30%; }
   #screen-select .roster-center { gap: 6px; }
+  #screen-select .roster-center:has(.ai-toggle:not(.hidden) input:checked) .roster-card img { max-height: 7.5dvh; }
 }
 
 @media (max-width: 370px) {
@@ -206,6 +209,13 @@
   #screen-select .select-actions { gap: 4px; }
   #screen-select .ai-toggle { min-height: 32px; }
   #screen-select .select-actions .arcade-btn { padding-inline: 6px; font-size: 12px; }
+  #screen-select .select-actions .stage-btn { flex-basis: 128px; min-height: 40px; }
+}
+
+/* Đầu trang xuống hai dòng, nên lưới tướng nhường chỗ cho nút bắt đầu. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 700px) {
+  #screen-select .roster-center { align-self: start; }
+  #screen-select .roster-center:has(.ai-toggle:not(.hidden) input:checked) .roster-grid { width: min(100%, 86dvh); }
 }
 
 /* Máy đời nhỏ giữ đủ nút chọn tướng và vào trận, danh sách chiêu hiện lại khi có chỗ. */

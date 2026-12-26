@@ -64,9 +64,42 @@ await waitFor(p2, (m) => m.type === 'joined' && m.slot === 'p2');
 tv.ws.send(JSON.stringify({ type: 'join_room', code: roomCode, role: 'spectator' }));
 await waitFor(tv, (m) => m.type === 'joined' && m.role === 'spectator');
 
+// Chỉ chủ phòng đổi được sàn, giá trị lạ bị bỏ qua.
+const stageAfter = async (client, stage) => {
+  client.ws.send(JSON.stringify({ type: 'select_stage', stage }));
+  client.msgs.length = 0;
+  client.ws.send(JSON.stringify({ type: 'toggle_ready', ready: false }));
+  return (await waitFor(client, (m) => m.type === 'room_update')).stage;
+};
+const settle = () => wait(100);
+assert.equal(await stageAfter(p1, 'gymo'), 'gymo');
+await settle();
+assert.equal(await stageAfter(p2, 'random'), 'gymo');
+await settle();
+assert.equal(await stageAfter(p1, 'constructor'), 'gymo');
+
+// Chủ phòng rời đi: người còn lại làm chủ, giữ sàn cũ và đổi được sàn.
+const host = await connectClient();
+const guest = await connectClient();
+host.ws.send(JSON.stringify({ type: 'create_room', role: 'player', name: 'Chủ cũ', fighterId: 'dat' }));
+const otherCode = (await waitFor(host, (m) => m.type === 'joined')).code;
+guest.ws.send(JSON.stringify({ type: 'join_room', code: otherCode, role: 'player', name: 'Chủ mới' }));
+await waitFor(guest, (m) => m.type === 'joined' && m.slot === 'p2');
+assert.equal(await stageAfter(host, 'gymo'), 'gymo');
+host.ws.close();
+await waitFor(guest, (m) => m.type === 'joined' && m.slot === 'p1');
+assert.equal((await waitFor(guest, (m) => m.type === 'room_update' && m.hostName === 'Chủ mới')).stage, 'gymo');
+await settle();
+assert.equal(await stageAfter(guest, 'random'), 'random');
+guest.ws.close();
+
 p1.ws.send(JSON.stringify({ type: 'start_match' }));
-await waitFor(p1, (m) => m.type === 'match_started');
-await waitFor(tv, (m) => m.type === 'match_started');
+assert.equal((await waitFor(p1, (m) => m.type === 'match_started')).stage, 'gymo');
+assert.equal((await waitFor(tv, (m) => m.type === 'match_started')).stage, 'gymo');
+const late = await connectClient();
+late.ws.send(JSON.stringify({ type: 'join_room', code: roomCode, role: 'spectator' }));
+assert.equal((await waitFor(late, (m) => m.type === 'match_started')).stage, 'gymo', 'Người vào giữa trận phải thấy đúng sàn');
+late.ws.close();
 
 const fightStateP1 = await waitFor(p1, (m) => m.type === 'game_state' && m.state.phase === 'FIGHT', 4000);
 const initialX = fightStateP1.state.fighters.p1.x;
