@@ -1,4 +1,5 @@
 import {
+  COMBAT,
   CPU_LEVELS,
   DEFAULT_CPU_LEVEL,
   DT,
@@ -61,6 +62,8 @@ function createFighter(slot, fighterId, x, facing) {
     kdStage: null, // 'LAUNCH' | 'BOUNCE' | 'LIE' | 'WAKEUP'
     kdTimer: 0,
     attackHit: false,
+    hitConfirmed: false, // Đòn cận chiến hiện tại đã trúng, không phải bị đỡ
+    launches: 0,         // Số lần bị hất tung trong combo đang chịu
     comboCount: 0,
     comboResetTimer: 0,
     command: null,
@@ -393,6 +396,17 @@ export class FightingEngine {
     );
   }
 
+  inCombo(f) {
+    return f.state === FighterState.HURT_HIGH || f.state === FighterState.HURT_GUT || f.state === FighterState.KNOCKDOWN;
+  }
+
+  // Từ lúc chạm sàn tới khi đứng dậy thì không trúng đòn, nên không đòn nào khoá được người đang nằm.
+  isHittable(f) {
+    if (f.invulnTimer > 0) return false;
+    if (f.state === FighterState.KNOCKDOWN && f.kdStage !== 'LAUNCH') return false;
+    return !(this.inCombo(f) && f.launches >= COMBAT.maxLaunches);
+  }
+
   isCancelableNormal(state) {
     return (
       state === FighterState.PUNCH_1 ||
@@ -522,7 +536,8 @@ export class FightingEngine {
     }
 
     // 5. Kết thúc state -> nối combo hoặc về đứng/ngồi
-    if (f.stateDuration > 0 && f.stateTime >= f.stateDuration) {
+    const chainEarly = f.hitConfirmed && f.stateTime >= COMBAT.chainOnHit && (key === 'chain_punch' || key === 'chain_kick');
+    if (f.stateDuration > 0 && (f.stateTime >= f.stateDuration || chainEarly)) {
       if (key === 'chain_punch' && f.state === FighterState.PUNCH_1) {
         this.startAttack(f, FighterState.PUNCH_2, 0.25, cfg, events);
       } else if (key === 'chain_punch' && f.state === FighterState.PUNCH_2) {
@@ -612,6 +627,7 @@ export class FightingEngine {
     f.stateTime = 0;
     f.stateDuration = duration;
     f.attackHit = false;
+    f.hitConfirmed = false;
     f.command = null;
 
     if (f.y >= FLOOR_Y - 1) {
@@ -729,7 +745,7 @@ export class FightingEngine {
   }
 
   checkMeleeHit(attacker, defender) {
-    if (!this.isAttackState(attacker.state) || attacker.attackHit) return null;
+    if (!this.isAttackState(attacker.state) || attacker.attackHit || !this.isHittable(defender)) return null;
     const hw = this.getHitWindow(attacker.state);
     if (attacker.stateTime < hw.start || attacker.stateTime > hw.end) return null;
 
@@ -810,7 +826,7 @@ export class FightingEngine {
   }
 
   applyHit(attacker, defender, damage, knockback, hitstun, hitLevel, knockdown, events, projectile = null) {
-    if (defender.invulnTimer > 0) return;
+    if (!this.isHittable(defender)) return;
 
     const direction = projectile ? projectile.facing : attacker.facing;
     const facingAttacker = projectile
@@ -857,13 +873,20 @@ export class FightingEngine {
     }
 
     // Chỉ đòn trúng mới hưởng sát thương gỡ thế. Sát thương xuyên đỡ vẫn tính như trước.
-    if (attacker.comebackActive) damage = Math.round(damage * (1 + COMEBACK_DAMAGE_BONUS) * 100) / 100;
+    const comboing = this.inCombo(defender);
+    if (!comboing) defender.launches = 0;
+    if (defender.state === FighterState.KNOCKDOWN) knockdown = true; // Trúng khi đang bay thì bị hất tiếp
+    attacker.comboCount = comboing ? attacker.comboCount + 1 : 1;
+    if (attacker.comebackActive) damage *= 1 + COMEBACK_DAMAGE_BONUS;
+    damage = Math.round(damage * (COMBAT.comboScale[attacker.comboCount - 1] ?? COMBAT.comboScaleMin) * 100) / 100;
+    if (!projectile) attacker.hitConfirmed = true;
     defender.hp = Math.max(0, defender.hp - damage);
     defender.hitFlash = 0.13;
     defender.command = null;
     defender.burstRemaining = 0;
 
     if (knockdown) {
+      defender.launches += 1;
       defender.state = FighterState.KNOCKDOWN;
       defender.kdStage = 'LAUNCH';
       defender.stateTime = 0;
@@ -882,7 +905,6 @@ export class FightingEngine {
         : direction * knockback;
     }
 
-    attacker.comboCount += 1;
     attacker.comboResetTimer = 1.65;
     attacker.rage = Math.min(MAX_RAGE, attacker.rage + (knockdown ? 10 : 6));
     defender.rage = Math.min(MAX_RAGE, defender.rage + (knockdown ? 11 : 7));
@@ -986,7 +1008,7 @@ export class FightingEngine {
 
       const hitX = Math.abs(p.x - defender.x) <= p.radius + 36;
       const hitY = p.y + p.radius >= defTopY && p.y - p.radius <= defBottomY;
-      const canHit = hitX && hitY && defender.invulnTimer <= 0 && !p.hasHit && !p.returning;
+      const canHit = hitX && hitY && this.isHittable(defender) && !p.hasHit && !p.returning;
 
       if (canHit) {
         const hitLevel =

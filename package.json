@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node scripts/test_engine.mjs"
+    "test": "node scripts/test_engine.mjs && node scripts/test_combat.mjs && node scripts/test_motion.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

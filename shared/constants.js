@@ -41,6 +41,15 @@ export const WALK_SPEED = 360;
 export const DASH_SPEED = 780;
 export const PUSHBOX_HALF_WIDTH = 44;
 
+// Luật combat. Hậu tố Ticks là số khung 1/60 giây.
+export const COMBAT = {
+  // Phần sát thương còn lại của đòn thứ 1, 2, 3... trong combo. Hết bảng thì giữ comboScaleMin.
+  comboScale: [1, 1, 0.85, 0.7, 0.55, 0.45, 0.35],
+  comboScaleMin: 0.3,
+  maxLaunches: 2,     // Số lần hất tung tối đa trong một combo
+  chainOnHit: 0.17,   // Giây sớm nhất để nối J-J-J và K-K khi đòn trước đã trúng
+};
+
 // Trạng thái nhân vật (Võ thuật tay không + Đánh dưới + Nhảy đá các kiểu + 2 Skill + Ngã sàn 4 pha)
 export const FighterState = {
   IDLE: 'IDLE',
