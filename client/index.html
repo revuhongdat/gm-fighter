@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=queue1" />
-  <link rel="stylesheet" href="/mobile-lobby.css?v=style1" />
+  <link rel="stylesheet" href="/style.css?v=cpu1" />
+  <link rel="stylesheet" href="/mobile-lobby.css?v=cpu1" />
   <link rel="stylesheet" href="/touch.css?v=rooms1" />
 </head>
 <body>
@@ -27,7 +27,7 @@
         <div class="mode-grid">
           <button id="btn-mode-ai" class="arcade-btn primary">
             <span class="btn-icon">🤖</span>
-            <span><strong>ĐẤU VỚI AI</strong><small>Luyện tập 1P vs CPU (12 tướng)</small></span>
+            <span><strong>ĐẤU VỚI AI</strong><small>Chọn CPU Dễ, Vừa hoặc Khó</small></span>
           </button>
           <button id="btn-mode-local" class="arcade-btn secondary">
             <span class="btn-icon">🎮</span>
@@ -90,6 +90,7 @@
             <button class="ghost-btn" data-cpu-step="-1" aria-label="Đối thủ trước">‹</button>
             <span>CPU <b id="cpu-name">Hoàng</b></span>
             <button class="ghost-btn" data-cpu-step="1" aria-label="Đối thủ sau">›</button>
+            <div id="cpu-levels" class="cpu-levels" role="group" aria-label="Độ khó CPU"></div>
           </div>
           <div id="select-hint" class="select-hint"></div>
           <div class="select-actions">
@@ -184,6 +185,6 @@
       </div>
     </section>
   </div>
-  <script type="module" src="/src/main.js?v=style1"></script>
+  <script type="module" src="/src/main.js?v=cpu1"></script>
 </body>
 </html>

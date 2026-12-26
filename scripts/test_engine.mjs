@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMEBACK_HP_RATIO, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
-import { FightingEngine } from '../shared/engine.js';
+import { COMEBACK_HP_RATIO, CPU_LEVELS, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
+import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { FIGHTER_LIST } from '../shared/fighters.js';
 
 const CLIENT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
@@ -356,10 +356,10 @@ console.log('15) Có thể ngắt Bão Màu trước lúc phóng và phản côn
   assert.ok(dodge.some(e => e.type === 'hit' && e.attackerSlot === 'p2'), 'Linh phải có thể áp sát phản công');
 }
 
-console.log('16) Máu 240, Nộ tăng chậm và chỉ gỡ thế khi dưới 30% máu');
+console.log('16) Máu 360, Nộ tăng chậm và chỉ gỡ thế khi dưới 30% máu');
 {
   const idle = duel('dat', 'hoang', 540);
-  assert.equal(idle.fighters.p1.hp, 240);
+  assert.equal(idle.fighters.p1.hp, 360);
   const initialRage = idle.fighters.p1.rage;
   stepFrames(idle, 60);
   assert.ok(Math.abs(idle.fighters.p1.rage - initialRage - 2.25) < 1e-8);
@@ -380,6 +380,46 @@ console.log('16) Máu 240, Nộ tăng chậm và chỉ gỡ thế khi dưới 30
   const hits = stepFrames(both, 10, { punch: true }, { punch: true }).filter(e => e.type === 'hit');
   assert.equal(hits.length, 2);
   assert.equal(hits[0].damage, hits[1].damage, 'Đòn trúng cùng tick không được kích gỡ thế cho riêng người đánh sau');
+}
+
+console.log('17) CPU Dễ thua Vừa, Vừa thua Khó, và không nhận mức lạ');
+{
+  // Seed cố định để kết quả không đổi giữa các lần chạy.
+  const random = Math.random;
+  let seed = 20261226;
+  Math.random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const winRate = (weak, strong) => {
+    let wins = 0;
+    let games = 0;
+    for (const [i, a] of FIGHTER_LIST.entries()) {
+      const b = FIGHTER_LIST[(i + 5) % FIGHTER_LIST.length];
+      for (const slot of ['p1', 'p2']) {
+        const m = new FightingEngine(a.id, b.id);
+        for (let t = 0; t < 40_000 && m.phase !== MatchPhase.MATCH_OVER; t += 1) {
+          m.step({
+            p1: computeAIInput(m, 'p1', slot === 'p1' ? strong : weak),
+            p2: computeAIInput(m, 'p2', slot === 'p2' ? strong : weak),
+          });
+        }
+        assert.equal(m.phase, MatchPhase.MATCH_OVER);
+        wins += Number(m.winnerSlot === slot);
+        games += 1;
+      }
+    }
+    return wins / games;
+  };
+  try {
+    assert.deepEqual(Object.keys(CPU_LEVELS), ['easy', 'normal', 'hard']);
+    assert.ok(winRate('easy', 'normal') >= 0.7, 'Mức Vừa phải thắng rõ mức Dễ');
+    assert.ok(winRate('normal', 'hard') >= 0.7, 'Mức Khó phải thắng rõ mức Vừa');
+    const m = duel('dat', 'hoang', 300);
+    for (const level of ['constructor', '', null]) assert.ok(computeAIInput(m, 'p2', level));
+  } finally {
+    Math.random = random;
+  }
 }
 
 console.log('\n✅ TẤT CẢ UNIT TEST V2.0 (VÕ THUẬT, NHẢY ĐÁ, ĐÁNH DƯỚI, COMBO 2 SKILL, 12 TƯỚNG) ĐỀU PASS!');

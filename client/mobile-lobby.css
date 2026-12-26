@@ -217,3 +217,11 @@
   #screen-select .ai-toggle { min-height: 32px; }
   #screen-select .roster-card img { max-height: max(38px, 8.9dvh); object-position: 50% 30%; }
 }
+
+/* Điện thoại xoay ngang: gộp mức khó vào cùng hàng để nút Bắt đầu vẫn nằm trong màn hình. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #screen-select .cpu-chooser { flex-wrap: nowrap; }
+  #screen-select .cpu-chooser > span { min-width: 0; white-space: nowrap; }
+  #screen-select .cpu-chooser .cpu-levels { flex-basis: auto; gap: 4px; }
+  #screen-select .cpu-chooser .cpu-levels button { min-width: 48px; padding-inline: 8px; }
+}

@@ -1,15 +1,23 @@
-import { DT, MatchPhase } from '/shared/constants.js';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=cpu1';
 import { blendFrames, NetworkFrames } from './motion.js';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=style1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=style1';
-import { SoundEngine } from './audio.js?v=style1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=cpu1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=cpu1';
+import { SoundEngine } from './audio.js?v=cpu1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=style1';
-import { TouchControls, touchLayout } from './touch.js?v=style1';
+import { GameRenderer } from './renderer.js?v=cpu1';
+import { TouchControls, touchLayout } from './touch.js?v=cpu1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
 const renderer = new GameRenderer(canvas);
+
+// Nhớ mức CPU giữa các lần mở game. Trình duyệt chặn lưu trữ thì dùng mức mặc định.
+function loadCpuLevel() {
+  try {
+    const saved = localStorage.getItem('gymo-cpu-level');
+    return isCpuLevel(saved) ? saved : DEFAULT_CPU_LEVEL;
+  } catch { return DEFAULT_CPU_LEVEL; }
+}
 
 const appState = {
   mode: 'ai',
@@ -37,6 +45,8 @@ const appState = {
   paused: false,
   showedResult: false,
   cpuChosen: false,
+  cpuLevel: loadCpuLevel(),
+  roomCpuLevel: DEFAULT_CPU_LEVEL,
 };
 
 const pressedKeys = new Set();
@@ -130,6 +140,7 @@ const net = new NetworkClient((msg) => {
     appState.openSlots = msg.openSlots || 0;
     appState.queueCount = msg.queueCount || 0;
     appState.aiInRoom = Boolean(msg.aiOpponent);
+    appState.roomCpuLevel = msg.aiLevel;
     appState.roomPlayers = msg.players;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
     if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
@@ -256,6 +267,10 @@ function renderSelectScreen() {
   const chooseCPU = appState.mode === 'ai' || (isOnline && appState.mySlot === 'p1' && appState.aiInRoom);
   document.getElementById('cpu-chooser').classList.toggle('hidden', !chooseCPU);
   document.getElementById('cpu-name').textContent = getFighterConfig(appState.p2Pick).name;
+  const cpuLevel = isOnline ? appState.roomCpuLevel : appState.cpuLevel;
+  for (const btn of document.querySelectorAll('[data-cpu-level]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.cpuLevel === cpuLevel));
+  }
   const hint = document.getElementById('select-hint');
   document.getElementById('btn-ready').classList.toggle('hidden', !isOnline);
   document.getElementById('ai-room-toggle-wrap').classList.toggle('hidden', !(isOnline && appState.mySlot === 'p1'));
@@ -351,7 +366,7 @@ function startLocalMatch() {
   appState.localEngine = new FightingEngine(appState.p1Pick, appState.p2Pick);
   appState.netNames = {
     p1: appState.myName || 'P1',
-    p2: appState.mode === 'ai' ? 'CPU GYMO' : 'P2',
+    p2: appState.mode === 'ai' ? `CPU · ${CPU_LEVELS[appState.cpuLevel].label}` : 'P2',
   };
   renderer.loadAssets([appState.p1Pick, appState.p2Pick]);
   enterMatchScreen(false);
@@ -400,7 +415,7 @@ function startRenderLoop() {
       appState.accumulator += elapsed;
       while (appState.accumulator >= DT && current.phase !== MatchPhase.MATCH_OVER) {
         const inputs = appState.mode === 'ai'
-          ? { p1: readSinglePlayerInput(), p2: computeAIInput(engine, 'p2') }
+          ? { p1: readSinglePlayerInput(), p2: computeAIInput(engine, 'p2', appState.cpuLevel) }
           : { p1: readP1Input(), p2: readP2Input() };
         const events = engine.step(inputs);
         tappedKeys.clear();
@@ -513,6 +528,21 @@ for (const btn of document.querySelectorAll('[data-cpu-step]')) {
   });
 }
 
+for (const [id, { label }] of Object.entries(CPU_LEVELS)) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ghost-btn';
+  btn.dataset.cpuLevel = id;
+  btn.textContent = label;
+  btn.addEventListener('click', () => {
+    appState.cpuLevel = id;
+    try { localStorage.setItem('gymo-cpu-level', id); } catch { /* Vẫn dùng được trong phiên này. */ }
+    if (appState.mode === 'online') net.send({ type: 'select_cpu', level: id });
+    else renderSelectScreen();
+  });
+  document.getElementById('cpu-levels').append(btn);
+}
+
 document.getElementById('btn-mode-ai').addEventListener('click', () => {
   sound.unlock();
   appState.mode = 'ai';
@@ -622,6 +652,7 @@ document.getElementById('btn-copy-room').addEventListener('click', async (event)
 });
 document.getElementById('chk-room-ai').addEventListener('change', (e) => {
   net.send({ type: 'toggle_ai_opponent', enabled: e.target.checked });
+  if (e.target.checked) net.send({ type: 'select_cpu', level: appState.cpuLevel });
 });
 document.getElementById('btn-ready').addEventListener('click', () => {
   sound.unlock();

@@ -6,13 +6,29 @@ export const STAGE_LEFT = 90;
 export const STAGE_RIGHT = 1190;
 
 // Thông số luật thi đấu BO3
-export const MAX_HP = 240;
+export const MAX_HP = 360;
 export const COMEBACK_HP_RATIO = 0.30;
 export const COMEBACK_DAMAGE_BONUS = 0.15;
 export const PASSIVE_RAGE_PER_SECOND = 2.25;
 export const MAX_RAGE = 100;
 export const ROUND_TIME = 99;
 export const ROUNDS_TO_WIN = 2;
+
+// Mức khó của CPU. Máu và sát thương như người chơi, chỉ khác độ nhanh nhạy:
+//   pauseChance / pauseTicks: xác suất mỗi tick đứng nghĩ, và thời gian đứng nghĩ
+//   defend: tỉ lệ kịp thấy mỗi đòn hoặc viên đạn để đỡ, né
+//   hitsDowned: có đánh tiếp người đang nằm sàn hay không
+//   combo / special: hệ số tần suất nối đòn và tung chiêu
+export const CPU_LEVELS = {
+  easy: { label: 'Dễ', pauseChance: 0.25, pauseTicks: 50, defend: 0.25, hitsDowned: false, combo: 0.35, special: 0.4 },
+  normal: { label: 'Vừa', pauseChance: 0.12, pauseTicks: 28, defend: 0.5, hitsDowned: false, combo: 0.6, special: 0.6 },
+  hard: { label: 'Khó', pauseChance: 0, pauseTicks: 0, defend: 1, hitsDowned: true, combo: 1, special: 1 },
+};
+export const DEFAULT_CPU_LEVEL = 'normal';
+
+export function isCpuLevel(id) {
+  return typeof id === 'string' && Object.hasOwn(CPU_LEVELS, id);
+}
 
 // Vòng lặp mô phỏng cố định 60Hz
 export const TICK_RATE = 60;

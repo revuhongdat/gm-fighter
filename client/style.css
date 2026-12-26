@@ -109,10 +109,13 @@ html, body {
 .roster-card.picked-p1 { border-color: #ef4444; }
 .roster-card.picked-p2 { border-color: #3b82f6; }
 .roster-card.picked-both { border-color: var(--gold); }
-.cpu-chooser { display: flex; align-items: center; gap: 12px; color: #93c5fd; font-size: 14px; font-weight: 700; }
+.cpu-chooser { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; color: #93c5fd; font-size: 14px; font-weight: 700; }
 .cpu-chooser span { min-width: 106px; }
 .cpu-chooser b { margin-left: 6px; color: #fff; }
 .cpu-chooser button { font: 700 22px/1 system-ui; padding: 3px 14px 6px; }
+.cpu-levels { flex-basis: 100%; display: flex; justify-content: center; gap: 6px; }
+.cpu-chooser .cpu-levels button { min-width: 64px; padding: 7px 14px; font: 700 14px 'Chakra Petch', sans-serif; }
+.cpu-levels button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #111827; }
 .select-hint { color: var(--muted); font-size: 13px; }
 .select-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ai-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }

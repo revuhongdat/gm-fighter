@@ -45,6 +45,17 @@ for (const fighter of FIGHTER_LIST) {
   p1.ws.send(JSON.stringify({ type: 'select_cpu', fighterId: fighter.id }));
   await waitFor(p1, (m) => m.type === 'room_update' && m.players.p2?.fighterId === fighter.id);
 }
+for (const level of ['easy', 'hard', 'normal']) {
+  p1.msgs.length = 0;
+  p1.ws.send(JSON.stringify({ type: 'select_cpu', level }));
+  const room = await waitFor(p1, (m) => m.type === 'room_update' && m.aiLevel === level);
+  assert.equal(room.players.p2.fighterId, FIGHTER_LIST.at(-1).id, 'Đổi mức khó phải giữ tướng CPU');
+}
+// Mức lạ bị bỏ qua, mức đang chọn giữ nguyên.
+p1.msgs.length = 0;
+p1.ws.send(JSON.stringify({ type: 'select_cpu', level: 'constructor' }));
+p1.ws.send(JSON.stringify({ type: 'select_cpu', fighterId: 'dat' }));
+assert.equal((await waitFor(p1, (m) => m.type === 'room_update' && m.players.p2?.fighterId === 'dat')).aiLevel, 'normal');
 p1.ws.send(JSON.stringify({ type: 'toggle_ai_opponent', enabled: false }));
 await waitFor(p1, (m) => m.type === 'room_update' && !m.aiOpponent);
 

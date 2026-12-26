@@ -1,4 +1,4 @@
-import { FIGHTER_LIST } from '/shared/fighters.js?v=style1';
+import { FIGHTER_LIST } from '/shared/fighters.js?v=cpu1';
 import { STAGE_WIDTH } from '/shared/constants.js';
 
 const TAU = 2 * Math.PI;

@@ -1,4 +1,6 @@
 import {
+  CPU_LEVELS,
+  DEFAULT_CPU_LEVEL,
   DT,
   COMEBACK_HP_RATIO,
   COMEBACK_DAMAGE_BONUS,
@@ -17,8 +19,9 @@ import {
   FighterState,
   MatchPhase,
   emptyInput,
-} from './constants.js?v=style1';
-import { getFighterConfig } from './fighters.js?v=style1';
+  isCpuLevel,
+} from './constants.js?v=cpu1';
+import { getFighterConfig } from './fighters.js?v=cpu1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)
@@ -73,6 +76,7 @@ function createFighter(slot, fighterId, x, facing) {
     roundsWon: 0,
     aiPlan: null,
     aiQueue: [],
+    aiNotice: null,
     prevInput: emptyInput(),
     quoteText: '',
     quoteTimer: 0,
@@ -1150,13 +1154,22 @@ export class FightingEngine {
   }
 }
 
-export function computeAIInput(engine, aiSlot = 'p2') {
+// Mỗi đòn hoặc viên đạn chỉ được xét một lần, nếu không CPU mức thấp vẫn đỡ được nhờ thử lại mỗi tick.
+function noticesThreat(me, key, chance) {
+  if (chance >= 1) return true;
+  if (me.aiNotice?.key !== key) me.aiNotice = { key, seen: Math.random() < chance };
+  return me.aiNotice.seen;
+}
+
+// Không truyền mức thì CPU chơi hết sức, dùng cho giả lập cân bằng.
+export function computeAIInput(engine, aiSlot = 'p2', levelId = 'hard') {
   const input = emptyInput();
   if (engine.phase !== MatchPhase.FIGHT || engine.hitstopTicks > 0) return input;
 
   const me = engine.fighters[aiSlot];
   const opp = engine.fighters[aiSlot === 'p1' ? 'p2' : 'p1'];
   const cfg = getFighterConfig(me.fighterId);
+  const level = CPU_LEVELS[isCpuLevel(levelId) ? levelId : DEFAULT_CPU_LEVEL];
   const dist = opp.x - me.x;
   const absDist = Math.abs(dist);
   const towardKey = dist > 0 ? 'right' : 'left';
@@ -1170,15 +1183,15 @@ export function computeAIInput(engine, aiSlot = 'p2') {
 
   if (!engine.canAct(me.state)) {
     me.aiPlan = null;
-    if (me.state === FighterState.JUMP && absDist < 240 && me.stateTime > 0.1 && Math.random() < 0.18) {
+    if (me.state === FighterState.JUMP && absDist < 240 && me.stateTime > 0.1 && Math.random() < 0.18 * level.combo) {
       input[towardKey] = Math.random() < 0.55;
       input.kick = true;
       return input;
     }
     if (engine.isAttackState(me.state) && !me.command && me.stateTime >= 0.06) {
-      if ((me.state === FighterState.PUNCH_1 || me.state === FighterState.PUNCH_2) && Math.random() < 0.24) {
+      if ((me.state === FighterState.PUNCH_1 || me.state === FighterState.PUNCH_2) && Math.random() < 0.24 * level.combo) {
         input.punch = true;
-      } else if (me.state === FighterState.KICK_1 && Math.random() < 0.22) {
+      } else if (me.state === FighterState.KICK_1 && Math.random() < 0.22 * level.combo) {
         input.kick = true;
       }
     }
@@ -1191,10 +1204,17 @@ export function computeAIInput(engine, aiSlot = 'p2') {
     return input;
   }
 
+  if (!level.hitsDowned && opp.state === FighterState.KNOCKDOWN) return input;
+  if (level.pauseChance > 0 && Math.random() < level.pauseChance) {
+    me.aiPlan = { keys: [], until: engine.tick + level.pauseTicks };
+    return input;
+  }
+
   const incoming = engine.projectiles.find(
     (p) => p.owner !== aiSlot && Math.abs(p.x - me.x) < 280 && (me.x - p.x) * p.vx > 0
   );
-  if (incoming) {
+  if (!incoming && !engine.isAttackState(opp.state)) me.aiNotice = null;
+  if (incoming && noticesThreat(me, incoming.id, level.defend)) {
     if (incoming.trajectory === 'low') {
       if (Math.random() < 0.55) {
         input.guard = true;
@@ -1213,7 +1233,8 @@ export function computeAIInput(engine, aiSlot = 'p2') {
     return input;
   }
 
-  if (absDist <= getFighterConfig(opp.fighterId).stats.reach + 36) {
+  if (engine.isAttackState(opp.state) && absDist <= getFighterConfig(opp.fighterId).stats.reach + 36 &&
+      noticesThreat(me, opp.state, level.defend)) {
     if ((opp.state === FighterState.LOW_SWEEP || opp.state === FighterState.LOW_PUNCH) && Math.random() < 0.52) {
       input.guard = true;
       input.down = true;
@@ -1229,7 +1250,7 @@ export function computeAIInput(engine, aiSlot = 'p2') {
 
   if (absDist > cfg.stats.reach - 6) {
     const roll = Math.random();
-    if (absDist > 260 && absDist < 540 && me.rage >= cfg.moves.special2.rageCost && roll < 0.028) {
+    if (absDist > 260 && absDist < 540 && me.rage >= cfg.moves.special2.rageCost && roll < 0.028 * level.special) {
       me.aiQueue = [
         { down: true },
         { down: true, [towardKey]: true },
@@ -1238,7 +1259,7 @@ export function computeAIInput(engine, aiSlot = 'p2') {
       input.down = true;
       return input;
     }
-    if (absDist > 220 && me.rage >= cfg.moves.special1.rageCost && roll < 0.045) {
+    if (absDist > 220 && me.rage >= cfg.moves.special1.rageCost && roll < 0.045 * level.special) {
       me.aiQueue = [
         { down: true },
         { down: true, [towardKey]: true },
@@ -1268,7 +1289,7 @@ export function computeAIInput(engine, aiSlot = 'p2') {
   } else if (roll < 0.57) {
     input.down = true;
     input.kick = true;
-  } else if (roll < 0.62 && me.rage >= cfg.moves.special2.rageCost) {
+  } else if (roll < 0.57 + 0.05 * level.special && me.rage >= cfg.moves.special2.rageCost) {
     me.aiQueue = [
       { down: true },
       { down: true, [towardKey]: true },

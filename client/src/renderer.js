@@ -1,6 +1,6 @@
-import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=style1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=style1';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=style1';
+import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=cpu1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=cpu1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=cpu1';
 import { PixelRig } from './pixel-rig.js?v=impact1';
 
 export class GameRenderer {

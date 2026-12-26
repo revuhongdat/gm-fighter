@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { MatchPhase, TICK_RATE, emptyInput } from '../shared/constants.js';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, MatchPhase, TICK_RATE, emptyInput, isCpuLevel } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { FIGHTERS, FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 
@@ -86,12 +86,17 @@ function broadcastRoom(room, payload) {
   }
 }
 
+function cpuName(room) {
+  return `CPU · ${CPU_LEVELS[room.aiLevel].label}`;
+}
+
 function serializeRoomLobby(room) {
   return {
     type: 'room_update',
     code: room.code,
     inMatch: room.inMatch,
     aiOpponent: room.aiOpponent,
+    aiLevel: room.aiLevel,
     spectatorCount: room.spectators.size,
     hostName: room.players.p1?.name || '',
     openSlots: room.inMatch ? 0 : Number(!room.players.p1) + Number(!room.players.p2 && !room.aiOpponent),
@@ -101,7 +106,7 @@ function serializeRoomLobby(room) {
         ? { name: room.players.p1.name, fighterId: room.players.p1.fighterId, ready: room.players.p1.ready, isAI: false }
         : null,
       p2: room.aiOpponent
-        ? { name: 'CPU GYMO', fighterId: room.aiFighterId, ready: true, isAI: true }
+        ? { name: cpuName(room), fighterId: room.aiFighterId, ready: true, isAI: true }
         : room.players.p2
           ? { name: room.players.p2.name, fighterId: room.players.p2.fighterId, ready: room.players.p2.ready, isAI: false }
           : null,
@@ -178,7 +183,7 @@ function startRoomMatch(room) {
     p1FighterId: p1Id,
     p2FighterId: p2Id,
     p1Name: room.players.p1?.name || 'P1',
-    p2Name: room.aiOpponent ? 'CPU GYMO' : room.players.p2?.name || 'P2',
+    p2Name: room.aiOpponent ? cpuName(room) : room.players.p2?.name || 'P2',
     spectatorCount: room.spectators.size,
   });
   publishLobby(room);
@@ -193,7 +198,7 @@ function startRoomMatch(room) {
       for (const slot of ['p1', 'p2']) {
         if (room.inputQueue[slot].length) room.inputs[slot] = room.inputQueue[slot].shift();
       }
-      if (room.aiOpponent) room.inputs.p2 = computeAIInput(room.engine, 'p2');
+      if (room.aiOpponent) room.inputs.p2 = computeAIInput(room.engine, 'p2', room.aiLevel);
       const stepEvents = room.engine.step(room.inputs);
       if (stepEvents.length > 0) events.push(...stepEvents);
       advanced = true;
@@ -267,7 +272,7 @@ wss.on('connection', (ws) => {
       const role = msg.role === 'spectator' ? 'spectator' : 'player';
       const room = {
         code, players: { p1: null, p2: null }, spectators: new Set(), queue: new Set(),
-        inMatch: false, aiOpponent: false, aiFighterId: 'hoang',
+        inMatch: false, aiOpponent: false, aiFighterId: 'hoang', aiLevel: DEFAULT_CPU_LEVEL,
         engine: null, inputs: { p1: emptyInput(), p2: emptyInput() }, timer: null,
       };
       rooms.set(code, room);
@@ -313,7 +318,7 @@ wss.on('connection', (ws) => {
           type: 'match_started', code: room.code,
           p1FighterId: room.engine.p1FighterId, p2FighterId: room.engine.p2FighterId,
           p1Name: room.players.p1?.name || 'P1',
-          p2Name: room.aiOpponent ? 'CPU GYMO' : room.players.p2?.name || 'P2',
+          p2Name: room.aiOpponent ? cpuName(room) : room.players.p2?.name || 'P2',
           spectatorCount: room.spectators.size,
         });
         sendJson(ws, { type: 'game_state', state: room.engine.getSnapshot(), events: [], spectatorCount: room.spectators.size });
@@ -347,10 +352,9 @@ wss.on('connection', (ws) => {
       if (room.aiOpponent) room.aiFighterId = FIGHTER_LIST.find((f) => f.id !== room.players.p1.fighterId)?.id || 'hoang';
       publishLobby(room);
     } else if (msg.type === 'select_cpu' && meta.slot === 'p1' && room.aiOpponent && !room.inMatch) {
-      if (typeof msg.fighterId === 'string' && Object.hasOwn(FIGHTERS, msg.fighterId)) {
-        room.aiFighterId = msg.fighterId;
-        publishLobby(room);
-      }
+      if (typeof msg.fighterId === 'string' && Object.hasOwn(FIGHTERS, msg.fighterId)) room.aiFighterId = msg.fighterId;
+      if (isCpuLevel(msg.level)) room.aiLevel = msg.level;
+      publishLobby(room);
     } else if (msg.type === 'toggle_ready' && meta.role === 'player' && room.players[meta.slot]) {
       room.players[meta.slot].ready = Boolean(msg.ready);
       publishLobby(room);
