@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { FLOOR_Y, MAX_HP, FighterState as S, MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
-import { FIGHTER_LIST } from '../shared/fighters.js';
+import { FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 
 const failures = [];
 function test(name, fn) {
@@ -96,10 +96,11 @@ test('J-J-J và K-K là combo thật', () => {
 });
 
 test('giảm sát thương theo thứ tự đòn', () => {
+  const punch = getFighterConfig('dat').stats.punchDamage;
   const m = duel('dat', 'hoang', 110);
   const events = [];
   for (let i = 0; i < 70; i += 1) events.push(...run(m, 1, press(i, 6, 'punch')));
-  assert.deepEqual(hits(events).slice(0, 3).map((e) => e.damage), [7.5, 8.5, 10.2]);
+  assert.deepEqual(hits(events).slice(0, 3).map((e) => e.damage), [punch, punch + 1, Math.round((punch + 4.5) * 85) / 100]);
 });
 
 test('combo dài giảm dần tới mức sàn', () => {

@@ -84,6 +84,15 @@ Hiện chỉ cần lặp quét chân là thắng CPU 98–99% số trận, vì n
 
 Số cân bằng lấy từ CPU đấu CPU, chưa có người chơi thật. Đạt (73%), Uyên (30%) và Thanh (29%) cần chỉnh nhiều nhất.
 
+## Kết quả sau khi làm
+
+Đo bằng `simulate_balance.mjs 20` và `--bots`, máu 360, CPU mức Khó:
+
+- 12 tướng thắng 43,9–56,6%. Hai bộ số ngẫu nhiên khác cũng nằm trong 42–58%.
+- Bot quét 0%, đấm 20%, vật 0%, đỡ 0%.
+- Trung vị mỗi hiệp 61 giây, không hiệp nào hết giờ.
+- Mức Dễ và Vừa được chỉnh lại vì CPU biết đỡ, phản công và vật nên mạnh hơn trước.
+
 ## Để người làm tự quyết
 
 Hình dáng cụ thể của tư thế vật, tần số âm thanh, và cách chia hàm bên trong `shared/engine.js`.

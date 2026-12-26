@@ -20,8 +20,8 @@ export const ROUNDS_TO_WIN = 2;
 //   juggles: có đánh tiếp người đang bị hất tung hay không
 //   combo / special: hệ số tần suất nối đòn và tung chiêu
 export const CPU_LEVELS = {
-  easy: { label: 'Dễ', pauseChance: 0.25, pauseTicks: 50, defend: 0.25, juggles: false, combo: 0.35, special: 0.4 },
-  normal: { label: 'Vừa', pauseChance: 0.12, pauseTicks: 28, defend: 0.5, juggles: false, combo: 0.6, special: 0.6 },
+  easy: { label: 'Dễ', pauseChance: 0.32, pauseTicks: 52, defend: 0.25, juggles: false, combo: 0.35, special: 0.4 },
+  normal: { label: 'Vừa', pauseChance: 0.25, pauseTicks: 44, defend: 0.4, juggles: false, combo: 0.6, special: 0.6 },
   hard: { label: 'Khó', pauseChance: 0, pauseTicks: 0, defend: 1, juggles: true, combo: 1, special: 1 },
 };
 // Xác suất mỗi tick CPU chọn một hành động khi đủ điều kiện, trước khi nhân hệ số của từng mức.

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMEBACK_HP_RATIO, CPU_LEVELS, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
+import { COMEBACK_DAMAGE_BONUS, COMEBACK_HP_RATIO, CPU_LEVELS, DT, MAX_HP, FighterState, MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
-import { FIGHTER_LIST } from '../shared/fighters.js';
+import { FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 
 const CLIENT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../client');
 
@@ -368,7 +368,9 @@ console.log('16) Máu 360, Nộ tăng chậm và chỉ gỡ thế khi dưới 30
   stepFrames(idle, 60);
   assert.ok(Math.abs(idle.fighters.p1.rage - initialRage - 2.25) < 1e-8);
   const threshold = MAX_HP * COMEBACK_HP_RATIO;
-  for (const [hp, guard, expected] of [[threshold, false, 7.5], [threshold - 1, false, 8.63], [threshold - 1, true, 1.5]]) {
+  const punch = getFighterConfig('dat').stats.punchDamage;
+  const boosted = Math.round(punch * (1 + COMEBACK_DAMAGE_BONUS) * 100) / 100;
+  for (const [hp, guard, expected] of [[threshold, false, punch], [threshold - 1, false, boosted], [threshold - 1, true, punch * 0.2]]) {
     const m = duel('dat', 'hoang', 125);
     m.fighters.p1.hp = hp;
     const events = stepFrames(m, 10, { punch: true }, { guard });
