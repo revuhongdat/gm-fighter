@@ -9,6 +9,7 @@ import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { pickDialogue } from '../shared/dialogue.js';
 import { FIGHTERS, FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 import { RANDOM_STAGE, isStageChoice, pickStage } from '../shared/stages.js';
+import { BREAK_SECONDS, RESULT_SECONDS, applyResult, breakOutcome, rotateSeats } from './arena.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,6 +19,10 @@ const HOST = process.env.HOST || '0.0.0.0';
 const production = process.env.NODE_ENV === 'production';
 const TICK_MS = 1000 / TICK_RATE;
 const INPUT_KEYS = Object.keys(emptyInput());
+// Ba biến môi trường này chỉ để test chạy nhanh.
+const RESULT_MS = 1000 * Number(process.env.ARENA_RESULT_SECONDS || RESULT_SECONDS);
+const BREAK_MS = 1000 * Number(process.env.ARENA_BREAK_SECONDS || BREAK_SECONDS);
+const ROUND_TIME = Number(process.env.ROUND_SECONDS) || undefined;
 
 const app = express();
 app.disable('x-powered-by');
@@ -104,14 +109,22 @@ function serializeRoomLobby(room) {
     hostName: room.players.p1?.name || '',
     openSlots: room.inMatch ? 0 : Number(!room.players.p1) + Number(!room.players.p2 && !room.aiOpponent),
     queueCount: room.queue.size,
+    // Gửi số giây còn lại vì đồng hồ các máy có thể lệch nhau.
+    arena: {
+      step: room.arena?.step ?? null,
+      secondsLeft: room.arena ? Math.max(0, (room.arena.endsAt - performance.now()) / 1000) : 0,
+      next: [...room.queue].slice(0, 3).map((ws) => ws._gymoMeta.name),
+      waiting: room.queue.size,
+    },
+    broken: room.broken,
     players: {
       p1: room.players.p1
-        ? { name: room.players.p1.name, fighterId: room.players.p1.fighterId, ready: room.players.p1.ready, isAI: false }
+        ? { name: room.players.p1.name, fighterId: room.players.p1.fighterId, ready: room.players.p1.ready, streak: room.players.p1.streak, isAI: false }
         : null,
       p2: room.aiOpponent
-        ? { name: cpuName(room), fighterId: room.aiFighterId, ready: true, isAI: true }
+        ? { name: cpuName(room), fighterId: room.aiFighterId, ready: true, streak: 0, isAI: true }
         : room.players.p2
-          ? { name: room.players.p2.name, fighterId: room.players.p2.fighterId, ready: room.players.p2.ready, isAI: false }
+          ? { name: room.players.p2.name, fighterId: room.players.p2.fighterId, ready: room.players.p2.ready, streak: room.players.p2.streak, isAI: false }
           : null,
     },
   };
@@ -127,11 +140,18 @@ function publishLobby(room) {
 }
 
 function assignSeat(room, ws, slot, player) {
-  room.players[slot] = { ...player, ws, ready: false };
+  room.players[slot] = { streak: 0, ...player, ws, ready: false };
   room.spectators.delete(ws);
   room.queue.delete(ws);
   ws._gymoMeta = { code: room.code, role: 'player', slot };
   sendJson(ws, { type: 'joined', code: room.code, role: 'player', slot });
+}
+
+// fighterId là tướng dùng gần nhất, để khi tới lượt không phải chọn lại.
+function seatViewer(room, ws, { name, fighterId }, extra) {
+  room.spectators.add(ws);
+  ws._gymoMeta = { code: room.code, role: 'spectator', slot: null, name, fighterId };
+  sendJson(ws, { type: 'joined', code: room.code, role: 'spectator', slot: null, ...extra });
 }
 
 function seatNextViewer(room) {
@@ -140,27 +160,90 @@ function seatNextViewer(room) {
     room.queue.delete(ws);
     if (ws.readyState !== 1 || !room.spectators.has(ws)) continue;
     const slot = room.players.p1 ? 'p2' : 'p1';
-    assignSeat(room, ws, slot, { name: ws._gymoMeta.name, fighterId: 'hoang' });
+    assignSeat(room, ws, slot, { name: ws._gymoMeta.name, fighterId: ws._gymoMeta.fighterId || 'hoang' });
     if (slot === 'p2') break;
   }
 }
 
-// P1 giữ phòng. Khi có người chờ, nhường P2 (hoặc ghế CPU) ở trận kế tiếp.
 function returnToLobby(room) {
   stopRoomLoop(room);
   if (room.players.p1) room.players.p1.ready = false;
   if (room.players.p2) room.players.p2.ready = false;
-  if (room.queue.size && room.players.p1) {
-    const guest = room.players.p2;
-    if (guest) {
-      room.spectators.add(guest.ws);
-      guest.ws._gymoMeta = { code: room.code, role: 'spectator', slot: null, name: guest.name };
-      sendJson(guest.ws, { type: 'joined', code: room.code, role: 'spectator', slot: null });
-      room.players.p2 = null;
-    }
-    room.aiOpponent = false;
-    seatNextViewer(room);
+  publishLobby(room);
+}
+
+// ---- Sàn đấu văn phòng: có người chờ thì thắng giữ ghế ----
+
+function clearArena(room) {
+  clearTimeout(room.arenaTimer);
+  room.arena = null;
+}
+
+function startArenaStep(room, step, ms, onEnd) {
+  clearArena(room);
+  room.arena = { step, endsAt: performance.now() + ms, p2Responded: false };
+  room.arenaTimer = setTimeout(onEnd, ms);
+}
+
+// Gọi khi trận vừa xong hoặc hàng chờ thay đổi: chỉ đếm ngược màn kết quả khi có người chờ.
+function syncArena(room) {
+  if (!room.inMatch || room.engine.phase !== MatchPhase.MATCH_OVER) return;
+  if (room.queue.size && !room.arena) startArenaStep(room, 'result', RESULT_MS, () => rotateRoom(room));
+  else if (!room.queue.size && room.arena) clearArena(room);
+}
+
+function finishMatch(room) {
+  const { p1, p2 } = room.players;
+  const { winnerSlot } = room.engine;
+  const result = applyResult({ p1: p1.streak, p2: p2?.streak ?? 0 }, winnerSlot, room.aiOpponent);
+  p1.streak = result.p1;
+  if (p2) p2.streak = result.p2;
+  const [winner, loser] = winnerSlot === 'p1' ? [p1, p2] : [p2, p1];
+  room.broken = result.broken ? { by: winner.name, from: loser.name, count: result.broken } : null;
+  syncArena(room);
+  publishLobby(room);
+}
+
+// Hết màn kết quả: người thắng thành P1, người thua về cuối hàng, người đầu hàng lên P2.
+function rotateRoom(room) {
+  const { p1, p2 } = room.players;
+  const seats = rotateSeats({
+    p1: p1.ws, p2: room.aiOpponent ? null : p2.ws, queue: [...room.queue], winnerSlot: room.engine.winnerSlot,
+  });
+  stopRoomLoop(room);
+  room.aiOpponent = false;
+  room.players = { p1: null, p2: null };
+  for (const player of [p1, p2]) {
+    if (!player) continue;
+    if (player.ws !== seats.p1) seatViewer(room, player.ws, player);
+    else if (player === p1) room.players.p1 = player;
+    else assignSeat(room, player.ws, 'p1', player);
   }
+  // Người lên P2 vẫn đứng đầu hàng để callNextPlayer gọi, bỏ qua nếu vừa rớt mạng.
+  room.queue = new Set([seats.p2, ...seats.queue]);
+  callNextPlayer(room);
+  publishLobby(room);
+}
+
+function callNextPlayer(room) {
+  seatNextViewer(room);
+  const { p1, p2 } = room.players;
+  if (p1) p1.ready = false;
+  if (p1 && p2) startArenaStep(room, 'break', BREAK_MS, () => checkBreak(room, true));
+  else clearArena(room);
+}
+
+function checkBreak(room, timeUp = false) {
+  if (room.arena?.step !== 'break') return;
+  const { p1, p2 } = room.players;
+  const outcome = breakOutcome({
+    p1Ready: p1.ready, p2Ready: p2.ready, p2Responded: room.arena.p2Responded, timeUp,
+  });
+  if (outcome === 'start') startRoomMatch(room);
+  if (outcome !== 'skip') return;
+  room.players.p2 = null;
+  seatViewer(room, p2.ws, p2, { missedTurn: true });
+  callNextPlayer(room);
   publishLobby(room);
 }
 
@@ -175,7 +258,9 @@ function startRoomMatch(room) {
   const p2Id = room.aiOpponent ? room.aiFighterId : room.players.p2?.fighterId || 'hoang';
 
   stopRoomLoop(room);
-  room.engine = new FightingEngine(p1Id, p2Id, { dialogue: pickDialogue(p1Id, p2Id) });
+  clearArena(room);
+  room.broken = null;
+  room.engine = new FightingEngine(p1Id, p2Id, { dialogue: pickDialogue(p1Id, p2Id), roundTime: ROUND_TIME });
   room.stageId = pickStage(room.stageChoice, room.stageId);
   room.inMatch = true;
   room.inputs = { p1: emptyInput(), p2: emptyInput() };
@@ -218,12 +303,21 @@ function startRoomMatch(room) {
         spectatorCount: room.spectators.size,
       });
     }
-    room.timer = room.engine.phase === MatchPhase.MATCH_OVER
-      ? null
-      : setTimeout(loop, Math.max(1, Math.ceil(nextTick - performance.now())));
+    if (room.engine.phase === MatchPhase.MATCH_OVER) {
+      room.timer = null;
+      finishMatch(room);
+    } else {
+      room.timer = setTimeout(loop, Math.max(1, Math.ceil(nextTick - performance.now())));
+    }
   };
   room.timer = setTimeout(loop, Math.ceil(TICK_MS));
 }
+
+const viewerName = (msg) => (msg.name?.trim() || 'Khán giả').slice(0, 20);
+const newPlayer = (msg, fallbackName, fallbackFighter) => ({
+  name: (msg.name || fallbackName).slice(0, 20),
+  fighterId: getFighterConfig(msg.fighterId || fallbackFighter).id,
+});
 
 function detachClient(ws) {
   const meta = ws._gymoMeta;
@@ -233,9 +327,11 @@ function detachClient(ws) {
   if (meta.role === 'spectator') {
     room.spectators.delete(ws);
     room.queue.delete(ws);
+    syncArena(room);
   } else if (meta.slot && room.players[meta.slot]?.ws === ws) {
     room.players[meta.slot] = null;
     const wasPlaying = room.inMatch;
+    const autoStart = wasPlaying || room.arena?.step === 'break';
     stopRoomLoop(room);
     if (room.players.p1) room.players.p1.ready = false;
     if (meta.slot === 'p1') {
@@ -248,11 +344,14 @@ function detachClient(ws) {
     } else if (wasPlaying && room.queue.size === 0) {
       broadcastRoom(room, { type: 'opponent_left', slot: meta.slot });
     }
-    seatNextViewer(room);
+    // Trận huỷ: người ở lại giữ ghế và chuỗi, người kế tiếp lên thay.
+    if (autoStart) callNextPlayer(room);
+    else seatNextViewer(room);
   }
   ws._gymoMeta = null;
   if (!room.players.p1 && !room.players.p2 && room.spectators.size === 0) {
     stopRoomLoop(room);
+    clearArena(room);
     rooms.delete(room.code);
   } else {
     publishLobby(room);
@@ -280,17 +379,12 @@ wss.on('connection', (ws) => {
         inMatch: false, aiOpponent: false, aiFighterId: 'hoang', aiLevel: DEFAULT_CPU_LEVEL,
         stageChoice: RANDOM_STAGE, stageId: null, // stageId: sàn của trận gần nhất
         engine: null, inputs: { p1: emptyInput(), p2: emptyInput() }, timer: null,
+        arena: null, arenaTimer: null, // Bước đếm ngược giữa hai trận: 'result' hoặc 'break'
+        broken: null, // Chuỗi thắng vừa bị chặn ở trận gần nhất
       };
       rooms.set(code, room);
-      if (role === 'spectator') {
-        room.spectators.add(ws);
-        ws._gymoMeta = { code, role: 'spectator', slot: null, name: (msg.name?.trim() || 'Khán giả').slice(0, 20) };
-        sendJson(ws, { type: 'joined', code, role: 'spectator', slot: null });
-      } else {
-        room.players.p1 = { ws, name: (msg.name || 'Người chơi 1').slice(0, 20), fighterId: getFighterConfig(msg.fighterId || 'dat').id, ready: false };
-        ws._gymoMeta = { code, role: 'player', slot: 'p1' };
-        sendJson(ws, { type: 'joined', code, role: 'player', slot: 'p1' });
-      }
+      if (role === 'spectator') seatViewer(room, ws, { name: viewerName(msg) });
+      else assignSeat(room, ws, 'p1', newPlayer(msg, 'Người chơi 1', 'dat'));
       publishLobby(room);
       return;
     }
@@ -302,21 +396,16 @@ wss.on('connection', (ws) => {
       if (ws._gymoMeta?.code === code) return;
       detachClient(ws);
       if (msg.role === 'spectator') {
-        room.spectators.add(ws);
-        ws._gymoMeta = { code, role: 'spectator', slot: null, name: (msg.name?.trim() || 'Khán giả').slice(0, 20) };
-        sendJson(ws, { type: 'joined', code, role: 'spectator', slot: null });
+        seatViewer(room, ws, { name: viewerName(msg) });
       } else if (!room.players.p1) {
-        room.players.p1 = { ws, name: (msg.name || 'Người chơi 1').slice(0, 20), fighterId: getFighterConfig(msg.fighterId || 'dat').id, ready: false };
-        ws._gymoMeta = { code, role: 'player', slot: 'p1' };
-        sendJson(ws, { type: 'joined', code, role: 'player', slot: 'p1' });
+        assignSeat(room, ws, 'p1', newPlayer(msg, 'Người chơi 1', 'dat'));
       } else if (!room.players.p2 && !room.aiOpponent) {
-        room.players.p2 = { ws, name: (msg.name || 'Người chơi 2').slice(0, 20), fighterId: getFighterConfig(msg.fighterId || 'hoang').id, ready: false };
-        ws._gymoMeta = { code, role: 'player', slot: 'p2' };
-        sendJson(ws, { type: 'joined', code, role: 'player', slot: 'p2' });
+        assignSeat(room, ws, 'p2', newPlayer(msg, 'Người chơi 2', 'hoang'));
       } else {
-        room.spectators.add(ws);
-        ws._gymoMeta = { code, role: 'spectator', slot: null, name: (msg.name?.trim() || 'Khán giả').slice(0, 20) };
-        sendJson(ws, { type: 'joined', code, role: 'spectator', slot: null, autoSpectator: true });
+        // Muốn đánh nhưng hết ghế thì xếp hàng luôn.
+        seatViewer(room, ws, { name: viewerName(msg) }, { autoSpectator: true });
+        room.queue.add(ws);
+        syncArena(room);
       }
       publishLobby(room);
       if (room.inMatch && room.engine) {
@@ -342,14 +431,17 @@ wss.on('connection', (ws) => {
     if (msg.type === 'join_queue' && meta.role === 'spectator') {
       room.queue.add(ws);
       seatNextViewer(room);
+      syncArena(room);
       publishLobby(room);
     } else if (msg.type === 'leave_queue' && meta.role === 'spectator') {
       room.queue.delete(ws);
+      syncArena(room);
       publishLobby(room);
     } else if (msg.type === 'select_fighter' && meta.role === 'player' && !room.inMatch && room.players[meta.slot]) {
       room.players[meta.slot].fighterId = getFighterConfig(msg.fighterId).id;
+      if (room.arena && meta.slot === 'p2') room.arena.p2Responded = true;
       publishLobby(room);
-    } else if (msg.type === 'toggle_ai_opponent' && meta.slot === 'p1' && !room.inMatch) {
+    } else if (msg.type === 'toggle_ai_opponent' && meta.slot === 'p1' && !room.inMatch && !room.arena) {
       if (msg.enabled && room.players.p2) {
         sendJson(ws, { type: 'error', message: 'Đã có người chơi thứ hai trong phòng!' });
         return;
@@ -367,8 +459,10 @@ wss.on('connection', (ws) => {
       publishLobby(room);
     } else if (msg.type === 'toggle_ready' && meta.role === 'player' && room.players[meta.slot]) {
       room.players[meta.slot].ready = Boolean(msg.ready);
+      if (room.arena && meta.slot === 'p2') room.arena.p2Responded = true;
       publishLobby(room);
-    } else if (msg.type === 'start_match' && meta.role === 'player' && !room.inMatch) {
+      checkBreak(room);
+    } else if (msg.type === 'start_match' && meta.role === 'player' && !room.inMatch && !room.arena) {
       if (room.players.p1 && (room.aiOpponent || room.players.p2)) startRoomMatch(room);
       else sendJson(ws, { type: 'error', message: 'Cần đủ P1 & P2 (hoặc bật Đấu AI) để bắt đầu!' });
     } else if (msg.type === 'input' && meta.role === 'player' && room.inMatch && room.timer) {
@@ -382,11 +476,12 @@ wss.on('connection', (ws) => {
       queue.push(input);
     } else if (msg.type === 'rematch' && meta.role === 'player' && room.inMatch && room.engine?.phase === MatchPhase.MATCH_OVER) {
       if (room.queue.size) {
-        if (meta.slot === 'p1') returnToLobby(room);
+        if (meta.slot === 'p1') rotateRoom(room);
       } else startRoomMatch(room);
     } else if (msg.type === 'back_to_lobby' && meta.role === 'player' &&
-        (!room.inMatch || room.engine?.phase === MatchPhase.MATCH_OVER)) {
-      if (!room.queue.size || meta.slot === 'p1') returnToLobby(room);
+        (room.inMatch ? room.engine.phase === MatchPhase.MATCH_OVER : !room.arena)) {
+      if (!room.inMatch || !room.queue.size) returnToLobby(room);
+      else if (meta.slot === 'p1') rotateRoom(room);
     }
   });
   ws.on('close', () => detachClient(ws));

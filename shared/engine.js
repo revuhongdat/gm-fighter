@@ -104,7 +104,8 @@ function createFighter(slot, fighterId, x, facing) {
  */
 export class FightingEngine {
   // dialogue: lời đối đáp mở màn từ pickDialogue(). Không có thì mỗi tướng dùng câu chào riêng.
-  constructor(p1FighterId = 'gam', p2FighterId = 'thanh', { dialogue = null } = {}) {
+  constructor(p1FighterId = 'gam', p2FighterId = 'thanh', { dialogue = null, roundTime = ROUND_TIME } = {}) {
+    this.roundTime = roundTime;
     this.dialogue = dialogue;
     this.p1FighterId = getFighterConfig(p1FighterId).id;
     this.p2FighterId = getFighterConfig(p2FighterId).id;
@@ -126,7 +127,7 @@ export class FightingEngine {
   startRound() {
     this.phase = MatchPhase.INTRO;
     this.phaseTimer = 1.9;
-    this.roundTimer = ROUND_TIME;
+    this.roundTimer = this.roundTime;
     this.hitstopTicks = 0;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;

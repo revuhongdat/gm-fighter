@@ -47,7 +47,7 @@ Hiện chỉ cần lặp quét chân là thắng CPU 98–99% số trận, vì n
 - Sát thương xuyên đỡ, luật phá đỡ thấp và nhảy đánh giữ nguyên.
 
 ### 4. Đòn vật
-- Bấm **Đỡ + Đấm** khi đứng trên sàn. Bàn phím P1 là L+J, P2 là 3+1; cảm ứng giữ Đỡ rồi chạm Đấm.
+- Bấm **Đỡ + Đấm** khi đứng trên sàn. Bàn phím P1 là L+J, P2 là 3+1; cảm ứng chạm nút **Vật**, vì Đỡ và Đấm nằm cùng một ngón cái.
 - Hai nút lệch nhau tối đa 3 khung, nút nào trước cũng được, kể cả khi đang đi tới.
 - Thứ tự ưu tiên: chiêu (↓→ + Đấm), vật, lướt, đấm. Đi tới + Đỡ mà không có Đấm vẫn là lướt.
 - Có hiệu lực ở khung thứ 5, tầm 125, cả động tác 0,45 giây, sát thương 16, đối thủ ngã. Phá mọi thế đỡ.
