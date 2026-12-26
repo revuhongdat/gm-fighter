@@ -89,7 +89,7 @@ Các mốc lấy từ khoảng 790 trận máy đấu máy, rồi hạ nhẹ đ�
 
 **Màn kết quả** hiện hai danh hiệu, mỗi bên một ô, dưới câu thắng trận. TV cũng hiện.
 
-**Ảnh kết quả** 1080×1080, tải về dạng PNG qua nút **LƯU ẢNH**: nền là sàn vừa đấu, chân dung và tên hai người, tỉ số hiệp, danh hiệu kèm dòng giải thích, câu thắng trận, chữ "GYMO FIGHTER". Tên file `gymo-dat-2-1-hoang.png`. TV không có nút này.
+**Ảnh kết quả** 1080×1080, tải về dạng PNG qua nút **LƯU ẢNH**: nền là sàn vừa đấu, chân dung và tên hai người, tỉ số hiệp, danh hiệu kèm dòng giải thích, câu thắng trận, chữ "GYMO FIGHTER". Tên file `gymo-dat-2-1-hoang.png`. TV không có nút này. Khi chơi mạng mà đối thủ thoát hoặc về phòng chờ, game vẫn mời lưu ảnh; nếu đối thủ bấm Đấu lại thì trận mới bắt đầu ngay và ảnh cũ không còn.
 
 ## 3. Sàn đấu
 

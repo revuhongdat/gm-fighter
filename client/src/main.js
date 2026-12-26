@@ -145,6 +145,7 @@ const net = new NetworkClient((msg) => {
     appState.mode = msg.role === 'spectator' ? 'spectator' : 'online';
     if (appState.mode === 'spectator') enterMatchScreen(true);
     else { showScreen('select'); renderSelectScreen(); }
+    offerResultCard();
     return;
   }
   if (msg.type === 'room_update') {
@@ -163,7 +164,7 @@ const net = new NetworkClient((msg) => {
     updateRoomBadges();
     if (!msg.inMatch && screens.match.classList.contains('active') &&
         document.getElementById('disconnect-panel').classList.contains('hidden')) {
-      if (appState.mode === 'online') { stopRenderLoop(); showScreen('select'); }
+      if (appState.mode === 'online') { stopRenderLoop(); showScreen('select'); offerResultCard(); }
       else {
         appState.netFrames = new NetworkFrames(3);
         document.getElementById('match-over-panel').classList.add('hidden');
@@ -179,6 +180,7 @@ const net = new NetworkClient((msg) => {
     return;
   }
   if (msg.type === 'match_started') {
+    forgetResult();
     appState.netNames = { p1: msg.p1Name || 'P1', p2: msg.p2Name || 'P2' };
     appState.spectatorCount = msg.spectatorCount || 0;
     appState.netFrames = new NetworkFrames(appState.mode === 'spectator' ? 3 : 1.5);
@@ -201,6 +203,7 @@ const net = new NetworkClient((msg) => {
   if (msg.type === 'opponent_left') {
     clearInputs();
     touch.root.inert = true;
+    document.getElementById('btn-disconnect-save').classList.toggle('hidden', !appState.result);
     document.getElementById('disconnect-panel').classList.remove('hidden');
   }
 });
@@ -389,6 +392,7 @@ function enterMatchScreen(isTvMode) {
 }
 
 function startLocalMatch() {
+  forgetResult();
   appState.localEngine = new FightingEngine(appState.p1Pick, appState.p2Pick, {
     dialogue: pickDialogue(appState.p1Pick, appState.p2Pick),
   });
@@ -412,14 +416,30 @@ function syncMatchUI(state) {
   const cfg = getFighterConfig(winner.fighterId);
   document.getElementById('match-over-title').textContent = `${cfg.name.toUpperCase()} CHIẾN THẮNG!`;
   document.getElementById('match-over-quote').textContent = `"${cfg.quotes.win}"`;
-  appState.result = { state, names: { ...appState.netNames } };
+  // Chụp lại cả ảnh sàn: trận kế tiếp có thể đổi sàn trong lúc ảnh kết quả đang được tạo.
+  appState.result = state.awards && appState.mode !== 'spectator'
+    ? { state, names: { ...appState.netNames }, images: { ...renderer.images } }
+    : null;
   renderAwards(state, appState.netNames);
   updateResultActions();
   document.getElementById('match-over-panel').classList.remove('hidden');
 }
 
+// Đối thủ thoát hoặc về phòng chờ thì màn kết quả biến mất, nên vẫn mời lưu ảnh.
+function offerResultCard() {
+  document.getElementById('card-toast').classList.toggle('hidden', !appState.result);
+}
+
+function forgetResult() {
+  appState.result = null;
+  offerResultCard();
+}
+
 function renderAwards(state, names) {
-  document.getElementById('match-awards').replaceChildren(...['p1', 'p2'].map((slot) => {
+  const list = document.getElementById('match-awards');
+  list.classList.toggle('hidden', !state.awards); // Máy chủ bản cũ chưa gửi danh hiệu
+  if (!state.awards) return;
+  list.replaceChildren(...['p1', 'p2'].map((slot) => {
     const { label, detail } = state.awards[slot];
     const box = document.createElement('div');
     box.className = `match-award ${slot}`;
@@ -435,8 +455,7 @@ function renderAwards(state, names) {
   }));
 }
 
-async function saveResultCard() {
-  const button = document.getElementById('btn-save-card');
+async function saveResultCard({ currentTarget: button }) {
   const { result } = appState;
   if (!result || button.disabled) return;
   button.disabled = true;
@@ -445,7 +464,7 @@ async function saveResultCard() {
     await Promise.all(['700 40px "Chakra Petch"', '700 40px Silkscreen']
       .map((font) => document.fonts.load(font, 'GYMO 0123 Đấu trường ễộ'))).catch(() => {});
     const card = document.createElement('canvas');
-    drawResultCard(card, { ...result, images: renderer.images });
+    drawResultCard(card, result);
     const blob = await new Promise((resolve) => card.toBlob(resolve, 'image/png'));
     if (!blob) return;
     const link = document.createElement('a');
@@ -466,7 +485,7 @@ function updateResultActions() {
   rematch.textContent = hasQueue ? 'TRẬN KẾ TIẾP' : 'ĐẤU LẠI';
   rematch.classList.toggle('hidden', isSpec || guestWaiting);
   document.getElementById('btn-back-lobby').classList.toggle('hidden', isSpec || hasQueue);
-  document.getElementById('btn-save-card').classList.toggle('hidden', isSpec);
+  document.getElementById('btn-save-card').classList.toggle('hidden', !appState.result);
 }
 
 function startRenderLoop() {
@@ -525,6 +544,7 @@ function stopRenderLoop() {
 }
 
 function leaveToTitle() {
+  forgetResult();
   stopRenderLoop();
   showScreen('title');
   net.send({ type: 'leave_room' });
@@ -757,14 +777,19 @@ document.getElementById('btn-rematch').addEventListener('click', () => {
   else startLocalMatch();
 });
 document.getElementById('btn-back-lobby').addEventListener('click', () => {
+  forgetResult();
   stopRenderLoop();
   if (appState.mode === 'online') { net.send({ type: 'back_to_lobby' }); showScreen('select'); }
   else { showScreen('select'); renderSelectScreen(); }
 });
 document.getElementById('btn-match-menu').addEventListener('click', leaveToTitle);
-document.getElementById('btn-save-card').addEventListener('click', saveResultCard);
+for (const id of ['btn-save-card', 'btn-disconnect-save', 'btn-toast-save']) {
+  document.getElementById(id).addEventListener('click', saveResultCard);
+}
+document.getElementById('btn-toast-close').addEventListener('click', forgetResult);
 document.getElementById('btn-leave-match').addEventListener('click', leaveToTitle);
 document.getElementById('btn-disconnect-lobby').addEventListener('click', () => {
+  forgetResult();
   stopRenderLoop();
   document.getElementById('disconnect-panel').classList.add('hidden');
   net.send({ type: 'back_to_lobby' });

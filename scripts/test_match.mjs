@@ -258,7 +258,8 @@ test('chỉ có một sàn', () => {
 test('giá trị lạ', () => {
   for (const value of ['constructor', '', null, undefined, 3]) {
     assert.equal(isStageChoice(value), false);
-    assert.ok(STAGES.some((s) => s.id === pickStage(value)));
+    const picked = pickStage(value);
+    assert.ok(STAGES.some((s) => s.id === picked));
   }
   assert.ok(isStageChoice(RANDOM_STAGE) && isStageChoice('gymo'));
 });
