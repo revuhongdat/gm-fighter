@@ -158,6 +158,14 @@ if (process.argv.includes('--full')) {
   p1.ws.off('message', attack);
   await wait(200);
   assert.equal(tv.msgs.filter((m) => m.state?.phase === 'MATCH_OVER').length, 1);
+  const isOver = (m) => m.state?.phase === 'MATCH_OVER';
+  const { awards } = tv.msgs.find(isOver).state;
+  assert.ok(awards.p1.label && awards.p2.label && awards.p1.id !== awards.p2.id);
+  assert.deepEqual(p1.msgs.find(isOver).state.awards, awards);
+  const afterMatch = await connectClient();
+  afterMatch.ws.send(JSON.stringify({ type: 'join_room', code: roomCode, role: 'spectator' }));
+  assert.deepEqual((await waitFor(afterMatch, isOver)).state.awards, awards, 'Người vào sau trận phải thấy danh hiệu');
+  afterMatch.ws.close();
   tv.msgs.length = 0; // Chỉ xét INTRO mới sau yêu cầu tái đấu.
   p1.ws.send(JSON.stringify({ type: 'rematch' }));
   if (rotate) {
