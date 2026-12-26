@@ -38,6 +38,7 @@ function normalizeInput(raw = {}) {
   inp.kick = Boolean(inp.kick || inp.heavy);
   inp.special1 = Boolean(inp.special1);
   inp.special2 = Boolean(inp.special2);
+  inp.throw = Boolean(inp.throw);
   inp.left = Boolean(inp.left);
   inp.right = Boolean(inp.right);
   inp.up = Boolean(inp.up);
@@ -365,6 +366,7 @@ export class FightingEngine {
     const cfg = getFighterConfig(f.fighterId);
     const onGround = f.y >= FLOOR_Y - 2;
     const hasMotion = onGround && this.matchSpecialMotion(f);
+    const throwButton = onGround && pressed('throw');
     // Nút cảm ứng thay tổ hợp hướng. Cả hai cách đều chịu cùng luật Nộ, trạng thái và nối đòn.
     const special1 = (onGround && pressed('special1')) || (hasMotion && pressed('punch'));
     const special2 = (onGround && pressed('special2')) || (hasMotion && pressed('kick'));
@@ -377,7 +379,7 @@ export class FightingEngine {
       key = 'special1';
     } else if (special2 && f.rage >= cfg.moves.special2.rageCost) {
       key = 'special2';
-    } else if (onGround && input.guard && (pressed('punch') || (pressed('guard') && justBufferedPunch))) {
+    } else if (throwButton || (onGround && input.guard && (pressed('punch') || (pressed('guard') && justBufferedPunch)))) {
       key = 'throw';
     } else if (input.guard && dir && (pressed('guard') || pressed('left') || pressed('right'))) {
       key = 'dash';

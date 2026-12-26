@@ -349,7 +349,7 @@ function renderSlotCard(slot, fighterId) {
     moves.innerHTML = `
       <div class="move-item"><strong>Đấm / Đá</strong><span>Chạm liên tiếp để nối đòn</span></div>
       <div class="move-item"><strong>↓ + Đấm / Đá</strong><span>Đấm thấp hoặc quét chân</span></div>
-      <div class="move-item"><strong>Đỡ + Đấm: Vật</strong><span>Phá thế đỡ</span></div>
+      <div class="move-item"><strong>Nút Vật</strong><span>Phá thế đỡ</span></div>
       <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong>${skillDetails(f.moves.special1)}</div>
       <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong>${skillDetails(f.moves.special2)}</div>
     `;

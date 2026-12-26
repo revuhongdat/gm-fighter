@@ -521,6 +521,33 @@ const watchCPU = (level, p1Input, n, onStep = () => {}) => {
   }
 };
 
+test('nút Vật cảm ứng ra vật bằng một lần chạm', () => {
+  const setups = {
+    'đứng yên': {},
+    'đang đi tới': { right: true },
+    'đang giữ Đỡ': { guard: true },
+  };
+  for (const [name, held] of Object.entries(setups)) {
+    const m = duel();
+    run(m, 8, held);
+    m.fighters.p1.x = 500; m.fighters.p2.x = 610;
+    const events = run(m, 1, { ...held, throw: true });
+    events.push(...run(m, 30, held));
+    assert.deepEqual(hits(events).map((e) => e.move), ['throw'], name);
+  }
+  // Lùi rồi tiến là tổ hợp chiêu 1 của nút Đấm. Nút Vật vẫn phải ra vật dù đủ Nộ.
+  const m = duel();
+  m.fighters.p1.rage = 100;
+  run(m, 3, { left: true }); run(m, 3, { right: true });
+  m.fighters.p1.x = 500; m.fighters.p2.x = 610;
+  assert.deepEqual(hits([...run(m, 1, { right: true, throw: true }), ...run(m, 30)]).map((e) => e.move), ['throw'], 'sau khi lùi rồi tiến');
+  // Trên không thì nút này không làm gì.
+  const air = duel();
+  run(air, 12, { up: true });
+  assert.ok(air.fighters.p1.y < FLOOR_Y - 2);
+  assert.equal(hits([...run(air, 1, { throw: true }), ...run(air, 60)]).length, 0, 'trên không');
+});
+
 test('CPU vật người đang đỡ, mức Dễ ít hơn mức Khó', () => {
   const throws = (level, input) => watchCPU(level, input, 10_800, (m) => { m.fighters.p1.hp = MAX_HP; m.roundTimer = 60; })
     .filter((e) => e.type === 'hit' && e.move === 'throw').length;

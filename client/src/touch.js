@@ -5,7 +5,7 @@ export const touchLayout = matchMedia('(any-pointer: coarse), (max-width: 900px)
 
 const actions = [
   ['punch', 'Đấm'], ['kick', 'Đá'], ['guard', 'Đỡ'],
-  ['special1', 'Chiêu 1'], ['special2', 'Chiêu 2'],
+  ['special1', 'Chiêu 1'], ['special2', 'Chiêu 2'], ['throw', 'Vật'],
 ];
 
 // Một ngón giữ cần, những ngón còn lại nhận nút độc lập cho đến lúc nhả.
@@ -60,7 +60,7 @@ export class TouchControls {
               ${label}${costs[action] ? `<small>${costs[action]} Nộ</small>` : ''}
             </button>`).join('')}
         </div>
-        <div class="pad-tips"><span><b>↑</b> Nhảy</span><span><b>↓</b> Ngồi</span><span><b>↔ + Đỡ</b> Lướt</span><span><b>Đỡ + Đấm</b> Vật</span></div>`;
+        <div class="pad-tips"><span><b>↑</b> Nhảy</span><span><b>↓</b> Ngồi</span><span><b>↔ + Đỡ</b> Lướt</span><span><b>Vật</b> Phá đỡ</span></div>`;
       this.root.append(el);
       this.pads.push({
         el, slot, costs, held: {}, taps: null,
