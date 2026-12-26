@@ -5,6 +5,7 @@ import { MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
 import { FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 import { FIGHTER_LINES, pickDialogue } from '../shared/dialogue.js';
+import { cardFileName } from '../client/src/result-card.js';
 
 const failures = [];
 function test(name, fn) {
@@ -217,6 +218,15 @@ test('trong trận thật', () => {
   assert.deepEqual(m.getSnapshot().awards, awards);
   m.resetMatch();
   assert.equal(m.getSnapshot().awards, null);
+});
+
+test('tên file ảnh kết quả', () => {
+  const state = (p1, p1Rounds, p2, p2Rounds, winnerSlot) => ({
+    winnerSlot,
+    fighters: { p1: { fighterId: p1, roundsWon: p1Rounds }, p2: { fighterId: p2, roundsWon: p2Rounds } },
+  });
+  assert.equal(cardFileName(state('dat', 2, 'hoang', 1, 'p1')), 'gymo-dat-2-1-hoang.png');
+  assert.equal(cardFileName(state('dat', 0, 'hoang', 2, 'p2')), 'gymo-hoang-2-0-dat.png');
 });
 
 if (failures.length) {

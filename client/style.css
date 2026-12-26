@@ -133,6 +133,16 @@ html, body {
 #pause-panel { justify-content: center; padding: 0; }
 .match-over-title { font-size: clamp(26px, 4vw, 44px); font-weight: 700; color: var(--gold); text-shadow: 3px 3px 0 #000, 0 0 20px rgba(245,197,66,.8); }
 .match-over-quote { background: rgba(15,23,42,.9); border: 2px solid var(--gold); padding: 6px 16px; border-radius: 999px; font-size: 16px; font-weight: 700; max-width: 85%; text-align: center; }
+.match-awards { display: flex; gap: 10px; justify-content: center; width: min(94%, 640px); }
+.match-award { flex: 1 1 0; min-width: 0; background: rgba(15,23,42,.92); border: 2px solid #64748b; border-radius: 10px; padding: 6px 10px; text-align: center; }
+.match-award.winner { border-color: var(--gold); }
+.match-award-who { color: #94a3b8; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-award-label { color: #e2e8f0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.match-award.winner .match-award-label { color: var(--gold); }
+.match-award-detail { color: #cbd5e1; font-size: 12px; }
+#screen-match.tv-mode .match-award-label { font-size: clamp(18px, 2.4vw, 40px); }
+#screen-match.tv-mode .match-award-who, #screen-match.tv-mode .match-award-detail { font-size: clamp(12px, 1.3vw, 22px); }
+#screen-match.tv-mode .match-awards { width: min(94%, 60vw); }
 .match-over-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
 .match-footer { width: 100%; max-width: 1280px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .controls-bar { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: #cbd5e1; }

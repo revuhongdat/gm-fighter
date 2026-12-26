@@ -6,6 +6,7 @@ import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=match1';
 import { SoundEngine } from './audio.js?v=match1';
 import { NetworkClient } from './network.js?v=rooms1';
 import { GameRenderer } from './renderer.js?v=match1';
+import { cardFileName, drawResultCard } from './result-card.js?v=match1';
 import { TouchControls, touchLayout } from './touch.js?v=match1';
 
 const sound = new SoundEngine();
@@ -45,6 +46,7 @@ const appState = {
   lastSentInputJson: '',
   paused: false,
   showedResult: false,
+  result: null,
   cpuChosen: false,
   cpuLevel: loadCpuLevel(),
   roomCpuLevel: DEFAULT_CPU_LEVEL,
@@ -389,8 +391,50 @@ function syncMatchUI(state) {
   const cfg = getFighterConfig(winner.fighterId);
   document.getElementById('match-over-title').textContent = `${cfg.name.toUpperCase()} CHIẾN THẮNG!`;
   document.getElementById('match-over-quote').textContent = `"${cfg.quotes.win}"`;
+  appState.result = { state, names: { ...appState.netNames } };
+  renderAwards(state, appState.netNames);
   updateResultActions();
   document.getElementById('match-over-panel').classList.remove('hidden');
+}
+
+function renderAwards(state, names) {
+  document.getElementById('match-awards').replaceChildren(...['p1', 'p2'].map((slot) => {
+    const { label, detail } = state.awards[slot];
+    const box = document.createElement('div');
+    box.className = `match-award ${slot}`;
+    box.classList.toggle('winner', slot === state.winnerSlot);
+    const fighter = getFighterConfig(state.fighters[slot].fighterId).name;
+    for (const [className, text] of [['who', `${fighter} · ${names[slot]}`], ['label', label], ['detail', detail]]) {
+      const line = document.createElement('div');
+      line.className = `match-award-${className}`;
+      line.textContent = text;
+      box.append(line);
+    }
+    return box;
+  }));
+}
+
+async function saveResultCard() {
+  const button = document.getElementById('btn-save-card');
+  const { result } = appState;
+  if (!result || button.disabled) return;
+  button.disabled = true;
+  try {
+    // Trình duyệt chỉ tải bộ chữ tiếng Việt khi cần, nên phải gọi trước khi vẽ. Mất mạng thì dùng phông có sẵn.
+    await Promise.all(['700 40px "Chakra Petch"', '700 40px Silkscreen']
+      .map((font) => document.fonts.load(font, 'GYMO 0123 Đấu trường ễộ'))).catch(() => {});
+    const card = document.createElement('canvas');
+    drawResultCard(card, { ...result, images: renderer.images });
+    const blob = await new Promise((resolve) => card.toBlob(resolve, 'image/png'));
+    if (!blob) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = cardFileName(result.state);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function updateResultActions() {
@@ -401,6 +445,7 @@ function updateResultActions() {
   rematch.textContent = hasQueue ? 'TRẬN KẾ TIẾP' : 'ĐẤU LẠI';
   rematch.classList.toggle('hidden', isSpec || guestWaiting);
   document.getElementById('btn-back-lobby').classList.toggle('hidden', isSpec || hasQueue);
+  document.getElementById('btn-save-card').classList.toggle('hidden', isSpec);
 }
 
 function startRenderLoop() {
@@ -685,6 +730,7 @@ document.getElementById('btn-back-lobby').addEventListener('click', () => {
   else { showScreen('select'); renderSelectScreen(); }
 });
 document.getElementById('btn-match-menu').addEventListener('click', leaveToTitle);
+document.getElementById('btn-save-card').addEventListener('click', saveResultCard);
 document.getElementById('btn-leave-match').addEventListener('click', leaveToTitle);
 document.getElementById('btn-disconnect-lobby').addEventListener('click', () => {
   stopRenderLoop();

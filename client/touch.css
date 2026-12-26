@@ -71,6 +71,9 @@
 }
 .touch-ui .match-over-title { font-size: clamp(16px, 4vmin, 28px); line-height: 1.1; }
 .touch-ui .match-over-quote { font-size: clamp(11px, 2.2vmin, 15px); max-width: 100%; padding: 4px 10px; }
+.touch-ui .match-awards { gap: 6px; width: 100%; max-width: 560px; }
+.touch-ui .match-award { padding: 4px 6px; }
+.touch-ui .match-award-label { font-size: clamp(13px, 3.6vmin, 18px); }
 .touch-ui .match-over-actions { gap: 6px; margin-top: 2px; }
 .touch-ui .match-over-actions button { padding: 6px 10px; font-size: clamp(12px, 3vmin, 15px); min-height: 44px; }
 
