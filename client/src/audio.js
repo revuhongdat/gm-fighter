@@ -83,8 +83,29 @@ export class SoundEngine {
     this.playNoise(0.32, 0.1, 0.45);
   }
   drawGong() { this.playTone(300, 0.26, 'triangle', 0.12, 220); this.playTone(220, 0.42, 'sawtooth', 0.09, 140, 0.18); }
-  hit(isHeavy = false) {
-    if (isHeavy) {
+  throwBreak() {
+    // Cùng họ với tiếng đỡ nhưng dội hai nhịp, vì cả hai bên cùng bật ra.
+    this.playTone(1100, 0.07, 'triangle', 0.13, 560);
+    this.playTone(1480, 0.09, 'triangle', 0.12, 720, 0.07);
+    this.playNoise(0.05, 0.07);
+  }
+  hit(isHeavy = false, move = 'punch') {
+    if (move === 'throw') {
+      this.playTone(92, 0.3, 'sine', 0.26, 32);
+      this.playTone(190, 0.12, 'triangle', 0.14, 60);
+      this.playNoise(0.2, 0.16);
+    } else if (move === 'sweep') {
+      this.playNoise(0.15, 0.1);
+      this.playTone(300, 0.13, 'sawtooth', 0.07, 85);
+      this.playTone(140, 0.14, 'triangle', 0.17, 50, 0.03);
+    } else if (move === 'kick') {
+      this.playTone(isHeavy ? 118 : 160, isHeavy ? 0.2 : 0.13, 'triangle', isHeavy ? 0.22 : 0.17, 44);
+      this.playNoise(isHeavy ? 0.12 : 0.07, isHeavy ? 0.13 : 0.1);
+    } else if (move === 'projectile') {
+      this.playTone(720, 0.06, 'square', 0.075, 260);
+      this.playTone(isHeavy ? 170 : 320, isHeavy ? 0.13 : 0.06, 'triangle', 0.13, 80);
+      this.playNoise(0.04, 0.08);
+    } else if (isHeavy) {
       this.playTone(145, 0.15, 'triangle', 0.20, 48);
       this.playTone(410, 0.044, 'triangle', 0.095, 130);
       this.playNoise(0.095, 0.13);
@@ -138,8 +159,9 @@ export class SoundEngine {
         else if (ev.sfx === 'censor_beep') this.playTone(1000, 0.16, 'square', 0.08);
         else this.officeSend();
         break;
-      case 'hit': this.hit(ev.isHeavy); break;
+      case 'hit': this.hit(ev.isHeavy, ev.move); break;
       case 'block': this.block(); break;
+      case 'throw_break': this.throwBreak(); break;
       case 'fight_start': this.playTone(440, 0.12, 'square', 0.09, 660); this.announce('Fight!'); break;
       case 'finish_him_alert': this.playTone(180, 0.3, 'sawtooth', 0.12, 120); this.announce('Finish him!'); break;
       case 'super_trigger':

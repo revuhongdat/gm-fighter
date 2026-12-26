@@ -1,4 +1,4 @@
-import { FighterState } from '/shared/constants.js';
+import { FighterState } from '/shared/constants.js?v=combat1';
 
 /**
  * Bảng màu & kiểu dáng trang phục chuẩn của cả 12 nhân vật.
@@ -211,6 +211,20 @@ export class PixelRig {
           bLeg: [-16, 108, -10, 92], fLeg: [16, 108, 18, 90],
           ...cfg,
         },
+      };
+    }
+
+    if (s === FighterState.THROW) {
+      // Vươn hai tay chộp, ôm nhấc qua vai rồi thu về
+      const idx = p < 0.25 ? 0 : p < 0.65 ? 1 : 2;
+      const cfg = idx === 0
+        ? { hipX: 57, hipY: 78, lean: 0.3, headTilt: -0.06, fArm: [30, -12, 30, -12], bArm: [30, -2, 28, -4] }
+        : idx === 1
+          ? { hipX: 50, hipY: 72, lean: -0.26, headTilt: 0.14, fArm: [18, -38, 8, -34], bArm: [10, -40, -2, -32] }
+          : { hipX: 54, hipY: 76, lean: 0.12, fArm: [14, -6, 12, 2], bArm: [16, -8, 14, 0] };
+      return {
+        poseKey: `THROW_${idx}`,
+        cfg: { bLeg: [-18, 108, -12, 92], fLeg: [18, 108, 20, 90], ...cfg },
       };
     }
 

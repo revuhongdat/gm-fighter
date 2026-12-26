@@ -22,8 +22,8 @@ import {
   MatchPhase,
   emptyInput,
   isCpuLevel,
-} from './constants.js?v=cpu1';
-import { getFighterConfig } from './fighters.js?v=cpu1';
+} from './constants.js?v=combat1';
+import { getFighterConfig } from './fighters.js?v=combat1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)

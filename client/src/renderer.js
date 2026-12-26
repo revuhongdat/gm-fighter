@@ -1,7 +1,9 @@
-import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=cpu1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=cpu1';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=cpu1';
-import { PixelRig } from './pixel-rig.js?v=impact1';
+import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=combat1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=combat1';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=combat1';
+import { PixelRig } from './pixel-rig.js?v=combat1';
+
+const CALLOUT_COLORS = { 'LOW BREAK!': '#38bdf8', 'VẬT!': '#ff7135', 'GỠ VẬT!': '#66e3ff' };
 
 export class GameRenderer {
   constructor(canvas) {
@@ -386,7 +388,7 @@ export class GameRenderer {
       ctx.strokeStyle = '#000';
       ctx.lineWidth = 6;
       ctx.strokeText(ef.label, 0, 0);
-      ctx.fillStyle = ef.label.includes('LOW') ? '#38bdf8' : '#facc15';
+      ctx.fillStyle = CALLOUT_COLORS[ef.label] ?? '#facc15';
       ctx.fillText(ef.label, 0, 0);
     } else {
       const blocked = ef.kind === 'block_spark';
