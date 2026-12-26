@@ -1,6 +1,6 @@
 # Thiết kế: Sàn đấu văn phòng (thắng giữ ghế)
 
-Ngày 2026-12-26. Trạng thái: **chờ chủ dự án duyệt**. Phần khung đã thống nhất trong trò chuyện: người thắng giữ ghế và làm chủ phòng, người thua về cuối hàng, trận sau tự bắt đầu, TV hiện chuỗi thắng. Các mục ghi **(đề xuất)** được thêm khi viết tài liệu, cần xem lại.
+Ngày 2026-12-26. Trạng thái: **chủ dự án đã duyệt**, chọn luôn đủ hiệp (mục 6). Các mục ghi **(đề xuất)** được thêm khi viết tài liệu và đã được duyệt cùng.
 
 Đây là đợt 2 trong 3 đợt. Đợt 1 (thoại, danh hiệu, sàn) đã lên `main`. Đợt 3 là nội tại 12 tướng.
 
@@ -92,23 +92,20 @@ Trong lúc nghỉ, TV và những người đang chờ thấy màn giới thiệ
 - Trong trận, góc TV có một dòng nhỏ "Kế tiếp: Minh". Dòng này không che thanh máu.
 - Trên điện thoại của người chờ, nút hàng chờ vẫn hiện vị trí của họ. Người đứng đầu thấy "Sắp tới lượt bạn".
 
-## 6. Thời gian chờ: cần bạn quyết
+## 6. Số hiệp
 
-Tôi cho CPU đấu CPU, mỗi mức 132 trận. Người thật có thể khác.
+**Chủ dự án đã chọn: luôn thắng 2 hiệp, dù đông người chờ.** Trận dài được ưu tiên hơn thời gian chờ. Số hiệp, máu, sát thương và mốc danh hiệu không đổi.
 
-| | Đủ hiệp (thắng 2) | 1 hiệp |
+Ước tính từ CPU đấu CPU, mỗi mức 132 trận, người thật có thể khác:
+
+| | Đủ hiệp (đã chọn) | 1 hiệp |
 |---|---|---|
 | CPU Khó đấu Khó, trận giữa | 2 phút 41 | 1 phút 07 |
 | CPU Vừa đấu Vừa, trận giữa | 5 phút | 1 phút 49 |
 | Phòng 4 người: thua xong chờ 2 trận, cộng tối đa 23 giây mỗi lần nghỉ | 6–11 phút | 3–4,5 phút |
 | Danh hiệu mặc định, mốc hiện nay | 20–52% | 85–94% |
-| Danh hiệu mặc định, mốc giảm một nửa | không đổi | 30–55% |
 
-- **A. Nhanh khi đông (đề xuất).** Có từ 2 người chờ lúc trận bắt đầu thì đánh 1 hiệp, đầu trận ghi "TRẬN NHANH · 1 HIỆP". Chỉ một người chờ hoặc không có ai chờ thì vẫn đủ hiệp.
-- **B. Luôn đủ hiệp.** Trận dài như bạn muốn khi tăng máu, nhưng phòng 4 người phải chờ lâu gấp đôi.
-- **C. Luôn 1 hiệp khi có người chờ.** Nhanh nhất, nhưng phòng 3 người cũng mất phần gỡ hoà.
-
-Chọn A hoặc C thì các mốc đếm quét, đỡ, ném, đá, đấm, nhảy giảm một nửa (làm tròn lên) ở trận 1 hiệp. Mốc vật (2), combo (5) và hai mốc máu giữ nguyên. Máu, sát thương và tướng không đổi ở cả ba cách.
+Phương án đã loại: 1 hiệp khi có từ 2 người chờ, và luôn 1 hiệp khi có người chờ. Nếu sau này chờ quá lâu, làm trận 1 hiệp thì phải giảm một nửa các mốc quét, đỡ, ném, đá, đấm, nhảy; đo thử cho 30–55% danh hiệu mặc định.
 
 ## 7. Kỹ thuật
 
@@ -116,8 +113,7 @@ Chọn A hoặc C thì các mốc đếm quét, đỡ, ném, đá, đấm, nhả
 - Mọi đồng hồ chạy trên máy chủ. Tin gửi đi ghi **số giây còn lại**, không ghi giờ, vì đồng hồ các máy có thể lệch nhau.
 - Mỗi phòng chỉ có một hẹn giờ cho kết quả và nghỉ. Hẹn giờ này bị huỷ khi trận bắt đầu, khi đổi người và khi phòng bị xoá.
 - `room_update` có thêm trạng thái sàn đấu: đang ở bước nào, còn mấy giây, chuỗi của hai người, tên những người chờ. Người vào giữa chừng nhận đủ trạng thái này.
-- Số hiệp cần thắng là tuỳ chọn khi tạo trận, mặc định 2. Đo cân bằng dùng mặc định nên so được với số cũ.
-- Thời gian 8 giây và 15 giây chỉnh ngắn được khi chạy test.
+- Thời gian 8 giây, 15 giây và độ dài một hiệp chỉnh ngắn được khi chạy test. Mặc định không đổi.
 - Tên người chơi luôn được hiện như văn bản thuần, không chèn vào HTML.
 
 ## 8. Cách kiểm tra
@@ -125,7 +121,6 @@ Chọn A hoặc C thì các mốc đếm quét, đỡ, ném, đá, đấm, nhả
 - **Test luật:** P1 thắng, P2 thắng, 1 và nhiều người chờ, đấu CPU, từng dòng trong bảng mục 3, chuỗi cộng, về 0 và giữ nguyên.
 - **Test qua mạng:** 4 kết nối đánh ít nhất hai vòng liền mà không ai bấm bắt đầu; người vào giữa lúc nghỉ thấy đúng số giây; phòng bị xoá khi đang đếm không gây lỗi.
 - **Không đổi phần cũ:** test hiện có vẫn qua, trừ đoạn hàng chờ trong `test_ws.mjs`, vì đoạn đó đang kiểm tra luật "chủ phòng luôn ở lại". Kết quả đo cân bằng giống hệt trước.
-- **Danh hiệu trận 1 hiệp:** loại mặc định không quá 60% ở cả ba cặp mức CPU đã đo.
 - **Xem bằng mắt:** màn giới thiệu trận ở cỡ TV và điện thoại ngang, dọc; tên dài 20 ký tự; hàng chờ trống và hơn 3 người.
 
 ## Để người làm tự quyết
