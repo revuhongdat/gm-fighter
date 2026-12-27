@@ -10,6 +10,7 @@ import { pickDialogue } from '../shared/dialogue.js';
 import { FIGHTERS, FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 import { RANDOM_STAGE, isStageChoice, pickStage } from '../shared/stages.js';
 import { BREAK_SECONDS, RESULT_SECONDS, applyResult, breakOutcome, rotateSeats } from './arena.js';
+import { createCups } from './tournament-room.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,7 +49,7 @@ function getLanUrls() {
 app.get('/api/rooms', (_req, res) => {
   const available = [];
   for (const room of rooms.values()) {
-    if (room.inMatch || room.aiOpponent || !room.players.p1 || room.players.p2) continue;
+    if (room.inMatch || room.cup || room.aiOpponent || !room.players.p1 || room.players.p2) continue;
     available.push({
       code: room.code,
       hostName: room.players.p1.name,
@@ -69,6 +70,9 @@ const server = http.createServer(app);
 // Gói lệnh chỉ chứa tên, mã phòng hoặc trạng thái phím.
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
 const rooms = new Map();
+const cups = createCups({
+  sendJson, publishLobby, assignSeat, seatViewer, startRoomMatch, stopRoomLoop, clearArena, deleteRoom,
+});
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -117,6 +121,7 @@ function serializeRoomLobby(room) {
       waiting: room.queue.size,
     },
     broken: room.broken,
+    cup: cups.view(room),
     players: {
       p1: room.players.p1
         ? { name: room.players.p1.name, fighterId: room.players.p1.fighterId, ready: room.players.p1.ready, streak: room.players.p1.streak, isAI: false }
@@ -165,6 +170,12 @@ function seatNextViewer(room) {
   }
 }
 
+function deleteRoom(room) {
+  stopRoomLoop(room);
+  clearArena(room);
+  rooms.delete(room.code);
+}
+
 function returnToLobby(room) {
   stopRoomLoop(room);
   if (room.players.p1) room.players.p1.ready = false;
@@ -193,6 +204,11 @@ function syncArena(room) {
 }
 
 function finishMatch(room) {
+  if (room.cup) {
+    cups.matchOver(room);
+    publishLobby(room);
+    return;
+  }
   const { p1, p2 } = room.players;
   const { winnerSlot } = room.engine;
   const result = applyResult({ p1: p1.streak, p2: p2?.streak ?? 0 }, winnerSlot, room.aiOpponent);
@@ -277,7 +293,10 @@ function startRoomMatch(room) {
     spectatorCount: room.spectators.size,
   });
   publishLobby(room);
+  runRoomLoop(room);
+}
 
+function runRoomLoop(room) {
   let nextTick = performance.now() + TICK_MS;
   const loop = () => {
     const now = performance.now();
@@ -313,17 +332,36 @@ function startRoomMatch(room) {
   room.timer = setTimeout(loop, Math.ceil(TICK_MS));
 }
 
+// Cho người vừa vào giữa trận.
+function sendCurrentMatch(room, ws) {
+  sendJson(ws, {
+    type: 'match_started', code: room.code,
+    p1FighterId: room.engine.p1FighterId, p2FighterId: room.engine.p2FighterId,
+    stage: room.stageId,
+    p1Name: room.players.p1?.name || 'P1',
+    p2Name: room.aiOpponent ? cpuName(room) : room.players.p2?.name || 'P2',
+    spectatorCount: room.spectators.size,
+  });
+  sendJson(ws, { type: 'game_state', state: room.engine.getSnapshot(), events: [], spectatorCount: room.spectators.size });
+}
+
 const viewerName = (msg) => (msg.name?.trim() || 'Khán giả').slice(0, 20);
 const newPlayer = (msg, fallbackName, fallbackFighter) => ({
   name: (msg.name || fallbackName).slice(0, 20),
   fighterId: getFighterConfig(msg.fighterId || fallbackFighter).id,
 });
 
-function detachClient(ws) {
+// left: người dùng chủ động rời phòng, không phải đứt kết nối.
+function detachClient(ws, left = true) {
   const meta = ws._gymoMeta;
   if (!meta) return;
   const room = rooms.get(meta.code);
   if (!room) return;
+  if (room.cup) {
+    ws._gymoMeta = null;
+    cups.gone(room, ws, { left });
+    return;
+  }
   if (meta.role === 'spectator') {
     room.spectators.delete(ws);
     room.queue.delete(ws);
@@ -351,9 +389,7 @@ function detachClient(ws) {
   }
   ws._gymoMeta = null;
   if (!room.players.p1 && !room.players.p2 && room.spectators.size === 0) {
-    stopRoomLoop(room);
-    clearArena(room);
-    rooms.delete(room.code);
+    deleteRoom(room);
   } else {
     publishLobby(room);
   }
@@ -382,6 +418,7 @@ wss.on('connection', (ws) => {
         engine: null, inputs: { p1: emptyInput(), p2: emptyInput() }, timer: null,
         arena: null, arenaTimer: null, // Bước đếm ngược giữa hai trận: 'result' hoặc 'break'
         broken: null, // Chuỗi thắng vừa bị chặn ở trận gần nhất
+        cup: null, // Giải đấu đang chạy, xem tournament-room.js
       };
       rooms.set(code, room);
       if (role === 'spectator') seatViewer(room, ws, { name: viewerName(msg) });
@@ -398,6 +435,8 @@ wss.on('connection', (ws) => {
       detachClient(ws);
       if (msg.role === 'spectator') {
         seatViewer(room, ws, { name: viewerName(msg) });
+      } else if (room.cup) {
+        seatViewer(room, ws, { name: viewerName(msg) }, { autoSpectator: true });
       } else if (!room.players.p1) {
         assignSeat(room, ws, 'p1', newPlayer(msg, 'Người chơi 1', 'dat'));
       } else if (!room.players.p2 && !room.aiOpponent) {
@@ -408,17 +447,7 @@ wss.on('connection', (ws) => {
         room.queue.add(ws);
         syncArena(room);
       }
-      if (room.inMatch && room.engine) {
-        sendJson(ws, {
-          type: 'match_started', code: room.code,
-          p1FighterId: room.engine.p1FighterId, p2FighterId: room.engine.p2FighterId,
-          stage: room.stageId,
-          p1Name: room.players.p1?.name || 'P1',
-          p2Name: room.aiOpponent ? cpuName(room) : room.players.p2?.name || 'P2',
-          spectatorCount: room.spectators.size,
-        });
-        sendJson(ws, { type: 'game_state', state: room.engine.getSnapshot(), events: [], spectatorCount: room.spectators.size });
-      }
+      if (room.inMatch && room.engine) sendCurrentMatch(room, ws);
       // Gửi sau match_started, vì máy khách xoá đồng hồ sàn đấu khi có trận mới.
       publishLobby(room);
       return;
@@ -429,6 +458,7 @@ wss.on('connection', (ws) => {
     if (!meta) return;
     const room = rooms.get(meta.code);
     if (!room) return;
+    if (cups.handle(room, ws, msg)) return;
 
     if (msg.type === 'join_queue' && meta.role === 'spectator') {
       room.queue.add(ws);
@@ -486,7 +516,7 @@ wss.on('connection', (ws) => {
       else if (meta.slot === 'p1') rotateRoom(room);
     }
   });
-  ws.on('close', () => detachClient(ws));
+  ws.on('close', () => detachClient(ws, false));
 });
 
 server.listen(PORT, HOST, () => {
