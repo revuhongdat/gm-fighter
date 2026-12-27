@@ -1,14 +1,16 @@
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=stages1';
-import { blendFrames, NetworkFrames } from './motion.js?v=stages1';
-import { pickDialogue } from '/shared/dialogue.js?v=stages1';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=stages1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=stages1';
-import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=stages1';
-import { SoundEngine } from './audio.js?v=stages1';
-import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=stages1';
-import { cardFileName, drawResultCard } from './result-card.js?v=stages1';
-import { TouchControls, touchLayout } from './touch.js?v=stages1';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=cup1';
+import { blendFrames, NetworkFrames } from './motion.js?v=cup1';
+import { pickDialogue } from '/shared/dialogue.js?v=cup1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=cup1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=cup1';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=cup1';
+import { SoundEngine } from './audio.js?v=cup1';
+import { NetworkClient } from './network.js?v=cup1';
+import { GameRenderer } from './renderer.js?v=cup1';
+import { matchTag, stillIn } from './cup-text.js?v=cup1';
+import { renderCup, renderCupClock } from './cup-view.js?v=cup1';
+import { cardFileName, drawResultCard } from './result-card.js?v=cup1';
+import { TouchControls, touchLayout } from './touch.js?v=cup1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -62,6 +64,8 @@ const appState = {
   roomStageChoice: RANDOM_STAGE,
   lastStage: null,
   arena: {}, // Đếm ngược giữa hai trận: { step, endsAt, next, waiting }
+  cup: null, // Giải đấu của phòng, xem cup-text.js
+  cupSeat: null, // Chỗ của mình trong giải: { code, id, key, name }
   broken: null,
   missedTurn: false,
   answeredCall: false, // P2 đã chọn tướng hoặc sẵn sàng nên không bị mất lượt
@@ -166,6 +170,8 @@ const net = new NetworkClient((msg) => {
     appState.roomStageChoice = msg.stage;
     appState.roomPlayers = msg.players;
     appState.arena = { ...msg.arena, endsAt: performance.now() + 1000 * (msg.arena?.secondsLeft || 0) };
+    appState.cup = msg.cup ? { ...msg.cup, endsAt: performance.now() + 1000 * msg.cup.secondsLeft } : null;
+    if (!appState.cup) appState.cupSeat = null;
     appState.broken = msg.broken || null;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
     if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
@@ -182,6 +188,10 @@ const net = new NetworkClient((msg) => {
     if (screens.select.classList.contains('active')) renderSelectScreen();
     if (appState.showedResult) updateResultActions();
     renderArena();
+    return;
+  }
+  if (msg.type === 'cup_seat') {
+    appState.cupSeat = msg;
     return;
   }
   if (msg.type === 'queue_status') {
@@ -239,14 +249,15 @@ function updateRoomBadges() {
     document.getElementById('tv-spec-count').textContent = appState.spectatorCount;
   }
   const queueButton = document.getElementById('btn-tv-queue');
-  queueButton.classList.toggle('hidden', appState.mode !== 'spectator');
+  queueButton.classList.toggle('hidden', appState.mode !== 'spectator' || Boolean(appState.cup));
   queueButton.textContent = appState.queuePosition
     ? `Rời hàng (#${appState.queuePosition})`
     : 'Vào hàng chờ';
   tvBadge.classList.toggle('hidden', !(appState.mode === 'spectator' || (appState.mode === 'online' && screens.match.classList.contains('active'))));
 }
 
-const secondsLeft = () => Math.max(0, Math.ceil((appState.arena.endsAt - performance.now()) / 1000));
+const secondsLeft = () =>
+  Math.max(0, Math.ceil(((appState.cup || appState.arena).endsAt - performance.now()) / 1000));
 
 function setLine(id, text) {
   const el = document.getElementById(id);
@@ -272,16 +283,18 @@ function renderArena() {
   const { broken } = appState;
   const watching = appState.mode === 'spectator';
   clearTimeout(arenaClock);
-  if (step) arenaClock = setTimeout(renderArena, 250);
+  if (step || appState.cup) arenaClock = setTimeout(renderArena, 250);
 
   setLine('match-broken', broken ? `${broken.by} chặn chuỗi ${broken.count} trận của ${broken.from}` : '');
-  setLine('match-next', step === 'result' ? `Trận kế tiếp sau ${secondsLeft()}` : '');
-  if (step === 'break' && !watching) renderBreakHint();
+  const cupStep = appState.cup?.step;
+  setLine('match-next', step === 'result' || cupStep === 'result' ? `Trận kế tiếp sau ${secondsLeft()}` : '');
+  if ((step === 'break' || cupStep === 'call') && !watching) renderBreakHint();
 
   const missed = watching && appState.missedTurn;
   const upNext = next.length ? `Kế tiếp: ${next[0]}` : '';
   const myTurn = appState.queuePosition === 1 ? 'Sắp tới lượt bạn' : '';
-  setLine('tv-next', watching ? (missed ? 'Bạn đã lỡ lượt' : myTurn || upNext) : '');
+  setLine('tv-next', watching ? (cupStep === 'fight' ? matchTag(appState.cup) : missed ? 'Bạn đã lỡ lượt' : myTurn || upNext) : '');
+  renderCupPanel();
 
   const { p1, p2 } = appState.roomPlayers;
   const intro = watching && step === 'break' && Boolean(p1 && p2);
@@ -302,14 +315,31 @@ function renderArena() {
   setLine('next-code', `Vào phòng bằng mã ${appState.roomCode}`);
 }
 
+const cupOnScreen = () => Boolean(appState.cup) && appState.mode === 'spectator' &&
+  ['signup', 'call', 'champion'].includes(appState.cup.step);
+
+let drawnCup = null;
+
+// Sơ đồ chỉ dựng lại khi có tin mới, đồng hồ thì chạy mỗi nhịp.
+function renderCupPanel() {
+  const { cup } = appState;
+  screens.match.classList.toggle('cup-on', Boolean(cup));
+  document.getElementById('cup-panel').classList.toggle('hidden', !cupOnScreen());
+  if (!cupOnScreen()) return;
+  if (drawnCup !== cup) renderCup(cup, { myId: appState.cupSeat?.id, roomCode: appState.roomCode });
+  drawnCup = cup;
+  renderCupClock(cup, appState.roomPlayers, secondsLeft());
+}
+
 function renderBreakHint() {
-  const mustAnswer = appState.mySlot === 'p2' && !appState.answeredCall;
+  // Trong giải thì cả hai phải nhận lượt, ở sàn đấu chỉ người mới lên.
+  const mustAnswer = (appState.cup || appState.mySlot === 'p2') && !appState.answeredCall;
   const hint = document.getElementById('select-hint');
   hint.classList.add('counting');
   hint.classList.toggle('urgent', mustAnswer);
   hint.textContent = mustAnswer
     ? `Chọn tướng hoặc bấm SẴN SÀNG để nhận lượt · ${secondsLeft()}`
-    : `Trận bắt đầu sau ${secondsLeft()}`;
+    : `${appState.cup && !appState.ready ? 'Bấm SẴN SÀNG để đánh ngay ·' : 'Trận bắt đầu sau'} ${secondsLeft()}`;
 }
 
 const currentStageChoice = () =>
@@ -377,10 +407,12 @@ function renderSelectScreen() {
   const stageButton = document.getElementById('btn-stage');
   const stage = STAGES.find((s) => s.id === currentStageChoice());
   document.getElementById('stage-name').textContent = stage ? stage.name : 'Ngẫu nhiên';
-  stageButton.classList.toggle('hidden', STAGES.length < 2);
+  const inCup = isOnline && Boolean(appState.cup);
+  stageButton.classList.toggle('hidden', STAGES.length < 2 || inCup);
   stageButton.disabled = isOnline && appState.mySlot !== 'p1';
   const hint = document.getElementById('select-hint');
-  const inBreak = isOnline && appState.arena.step === 'break';
+  const inBreak = isOnline && (appState.arena.step === 'break' || inCup);
+  document.getElementById('btn-open-cup').classList.toggle('hidden', !isOnline || appState.mySlot !== 'p1' || inCup);
   hint.classList.remove('counting', 'urgent');
   document.getElementById('btn-ready').classList.toggle('hidden', !isOnline);
   document.getElementById('ai-room-toggle-wrap').classList.toggle('hidden', !(isOnline && appState.mySlot === 'p1' && !inBreak));
@@ -564,7 +596,7 @@ async function saveResultCard({ currentTarget: button }) {
 }
 
 function updateResultActions() {
-  const isSpec = appState.mode === 'spectator';
+  const isSpec = appState.mode === 'spectator' || Boolean(appState.cup);
   const hasQueue = appState.mode === 'online' && appState.queueCount > 0;
   const guestWaiting = hasQueue && appState.mySlot !== 'p1';
   const rematch = document.getElementById('btn-rematch');
@@ -640,11 +672,20 @@ function leaveToTitle() {
   appState.netFrames = new NetworkFrames();
   appState.aiInRoom = false;
   appState.arena = {};
+  appState.cup = null;
+  appState.cupSeat = null;
   appState.broken = null;
   appState.missedTurn = false;
   renderArena();
   screens.match.classList.remove('tv-mode');
   document.getElementById('tv-live-badge').classList.add('hidden');
+}
+
+// Nút thoát: người còn trong giải được hỏi lại.
+function askToLeave() {
+  if (appState.cup && stillIn(appState.cup, appState.cupSeat?.id) &&
+      !window.confirm('Thoát là bỏ giải. Bạn chắc chứ?')) return;
+  leaveToTitle();
 }
 
 function sendInput() {
@@ -829,7 +870,7 @@ document.getElementById('btn-copy-lan').addEventListener('click', () => {
   setTimeout(() => { btn.textContent = 'COPY'; }, 1200);
 });
 
-document.getElementById('btn-select-back').addEventListener('click', leaveToTitle);
+document.getElementById('btn-select-back').addEventListener('click', askToLeave);
 document.getElementById('btn-copy-room').addEventListener('click', async (event) => {
   if (!appState.roomCode) return;
   const url = new URL('/', location.origin);
@@ -873,12 +914,39 @@ document.getElementById('btn-back-lobby').addEventListener('click', () => {
   if (appState.mode === 'online') { net.send({ type: 'back_to_lobby' }); showScreen('select'); }
   else { showScreen('select'); renderSelectScreen(); }
 });
-document.getElementById('btn-match-menu').addEventListener('click', leaveToTitle);
+document.getElementById('btn-match-menu').addEventListener('click', askToLeave);
 for (const id of ['btn-save-card', 'btn-disconnect-save', 'btn-toast-save']) {
   document.getElementById(id).addEventListener('click', saveResultCard);
 }
 document.getElementById('btn-toast-close').addEventListener('click', forgetResult);
-document.getElementById('btn-leave-match').addEventListener('click', leaveToTitle);
+document.getElementById('btn-leave-match').addEventListener('click', askToLeave);
+
+document.getElementById('btn-open-cup').addEventListener('click', () => {
+  sound.unlock();
+  if (appState.arena.step === 'break' && !window.confirm('Mở giải sẽ huỷ trận sắp gọi. Tiếp tục?')) return;
+  net.send({ type: 'cup_open' });
+});
+// [nút, tin gửi đi, câu hỏi lại nếu cần]
+const someoneAway = () => appState.cup.entrants.filter((e) => e.away).map((e) => e.name).join(', ');
+for (const [id, type, question] of [
+  ['btn-cup-join', 'cup_join'],
+  ['btn-cup-unjoin', 'cup_unjoin'],
+  ['btn-cup-draw', 'cup_draw', () => someoneAway() && `Đang vắng: ${someoneAway()}. Vẫn bốc thăm?`],
+  ['btn-cup-withdraw', 'cup_withdraw', () => 'Bỏ giải thì không vào lại được. Bạn chắc chứ?'],
+  ['btn-cup-cancel', 'cup_cancel', () => 'Huỷ cả giải đấu?'],
+]) {
+  document.getElementById(id).addEventListener('click', () => {
+    sound.unlock();
+    const text = question?.();
+    if (!text || window.confirm(text)) net.send({ type });
+  });
+}
+document.getElementById('cup-body').addEventListener('click', ({ target }) => {
+  if (target.dataset.remove) net.send({ type: 'cup_remove', id: Number(target.dataset.remove) });
+});
+document.getElementById('btn-cup-leave').addEventListener('click', askToLeave);
+document.getElementById('btn-cup-fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
+document.getElementById('btn-cup-fullscreen').addEventListener('click', () => document.getElementById('btn-fullscreen').click());
 document.getElementById('btn-disconnect-lobby').addEventListener('click', () => {
   forgetResult();
   stopRenderLoop();
@@ -886,7 +954,7 @@ document.getElementById('btn-disconnect-lobby').addEventListener('click', () => 
   net.send({ type: 'back_to_lobby' });
   showScreen('select');
 });
-document.getElementById('btn-disconnect-menu').addEventListener('click', leaveToTitle);
+document.getElementById('btn-disconnect-menu').addEventListener('click', askToLeave);
 document.getElementById('btn-toggle-bgm').addEventListener('click', (e) => {
   sound.unlock();
   sound.bgmEnabled = !sound.bgmEnabled;

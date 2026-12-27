@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   drawBracket, finalists, isFinished, nextMatch, recordResult, standing, withdraw,
 } from '../server/bracket.js';
+import { matchName, matchTag, personalLine, roundName, stillIn } from '../client/src/cup-text.js';
 
 const failures = [];
 function test(name, run) {
@@ -171,6 +172,102 @@ test('ghi kết quả cho trận đã xong không đổi gì', () => {
   const before = structuredClone(b);
   recordResult(b, at, { winner: matchAt(b, at).b, score: [0, 2] });
   assert.deepEqual(b, before);
+});
+
+console.log('Chữ trên màn hình');
+
+const NAMES = ['Đạt', 'Hà', 'Minh', 'Lan', 'Triều', 'Uyên', 'An', 'Gấm'];
+// Đối tượng cup như máy chủ gửi, sơ đồ không xáo để biết trước ai gặp ai: 1–2, 3–4, 5–6, 7–8.
+function cupOf(n, step = 'call') {
+  const bracket = drawBracket(idsUpTo(n), () => 0.999999);
+  const cup = {
+    step, bracket, current: null, championId: null,
+    entrants: idsUpTo(n).map((id) => ({ id, name: NAMES[id - 1], fighterId: 'dat', away: false })),
+  };
+  cup.sync = () => { cup.current = nextMatch(bracket); cup.championId = finalists(bracket).champion; return cup; };
+  return cup.sync();
+}
+const pairs = (cup) => cup.bracket.rounds[0].map((m) => [m.a, m.b]);
+const nameOf = (id) => NAMES[id - 1];
+
+test('tên vòng và tên trận', () => {
+  assert.deepEqual([0, 1, 2].map((r) => roundName(8, r)), ['TỨ KẾT', 'BÁN KẾT', 'CHUNG KẾT']);
+  assert.deepEqual([0, 1].map((r) => roundName(4, r)), ['BÁN KẾT', 'CHUNG KẾT']);
+  assert.deepEqual([matchName(8, 0, 2), matchName(8, 2, 0)], ['TỨ KẾT 3', 'CHUNG KẾT']);
+});
+
+test('dòng ở góc TV', () => {
+  const cup = cupOf(4, 'fight');
+  const [, [c, d]] = pairs(cup);
+  assert.equal(matchTag(cup), `BÁN KẾT 1 · Kế tiếp: ${nameOf(c)} – ${nameOf(d)}`);
+  play(cup.bracket); cup.sync();
+  assert.equal(matchTag(cup), 'BÁN KẾT 2', 'Chưa biết ai vào chung kết');
+  play(cup.bracket); cup.sync();
+  assert.equal(matchTag(cup), 'CHUNG KẾT');
+});
+
+test('dòng riêng của từng người', () => {
+  const cup = cupOf(8);
+  const [[a, b], [c, d], [e]] = pairs(cup);
+  const line = (id) => personalLine(cup, id);
+  assert.equal(line(undefined), '');
+  assert.equal(line(99), '');
+  assert.equal(line(a), 'Tới lượt bạn');
+  assert.equal(line(c), `Bạn gặp ${nameOf(d)}, còn 1 trận nữa`);
+  play(cup.bracket); cup.sync();
+  assert.equal(line(c), 'Tới lượt bạn');
+  assert.equal(line(a), `Bạn chờ người thắng cặp ${nameOf(c)} – ${nameOf(d)}`);
+  assert.equal(line(b), 'Bạn dừng ở tứ kết');
+  withdraw(cup.bracket, e); cup.sync();
+  assert.equal(line(e), 'Bạn đã bỏ giải');
+  play(cup.bracket); cup.sync();
+  assert.equal(line(a), `Bạn gặp ${nameOf(c)}, còn 1 trận nữa`);
+  play(cup.bracket); // Tứ kết cuối
+  play(cup.bracket); cup.sync(); // Bán kết 1: a thắng
+  assert.equal(line(c), 'Bạn dừng ở bán kết');
+  play(cup.bracket);
+  const [semi] = [cup.bracket.rounds[1][1]];
+  assert.equal(semi.done, true);
+  cup.sync();
+  assert.equal(line(a), 'Tới lượt bạn');
+  play(cup.bracket); cup.sync(); cup.step = 'champion';
+  assert.equal(line(a), 'Bạn vô địch!');
+  assert.equal(line(semi.winner), 'Bạn dừng ở chung kết');
+});
+
+test('trận mình ngay sau, đối thủ còn xa', () => {
+  const cup = cupOf(8, 'result');
+  const [[a, b], [c, d]] = pairs(cup);
+  play(cup.bracket); // Trận 1 vừa xong, cup.current vẫn là trận 1
+  assert.equal(personalLine(cup, c), `Bạn gặp ${nameOf(d)}, trận kế tiếp`);
+  assert.equal(personalLine(cup, b), 'Bạn dừng ở tứ kết');
+  const eight = cupOf(8);
+  play(eight.bracket); play(eight.bracket); play(eight.bracket); play(eight.bracket);
+  play(eight.bracket); eight.sync();
+  assert.match(personalLine(eight, a), /^Bạn chờ người thắng cặp /);
+  const three = cupOf(8);
+  recordResult(three.bracket, { round: 0, index: 0 }, { winner: null, note: 'absent' });
+  assert.equal(personalLine(three, a), 'Bạn dừng ở tứ kết');
+});
+
+test('chưa biết cả cặp mình phải chờ', () => {
+  const cup = cupOf(8);
+  // Hai tứ kết đầu và bán kết 1 xong, tứ kết 3–4 chưa đánh: chung kết chưa có cặp bán kết 2.
+  play(cup.bracket); play(cup.bracket);
+  recordResult(cup.bracket, { round: 1, index: 0 }, { winner: cup.bracket.rounds[1][0].a, score: [2, 0] });
+  cup.sync();
+  assert.equal(personalLine(cup, cup.bracket.rounds[1][0].a), 'Bạn chờ đối thủ');
+});
+
+test('đăng ký, và còn trong giải hay không', () => {
+  const cup = { ...cupOf(3), step: 'signup', bracket: null, current: null };
+  assert.equal(personalLine(cup, 1), 'Bạn đã đăng ký');
+  assert.equal(stillIn(cup, 1), false, 'Chưa bốc thăm thì thoát không mất gì');
+  const running = cupOf(4);
+  const [[a, b], [c]] = pairs(running);
+  play(running.bracket);
+  withdraw(running.bracket, c);
+  assert.deepEqual([a, b, c, 99, undefined].map((id) => stillIn(running, id)), [true, false, false, false, false]);
 });
 
 if (failures.length) {

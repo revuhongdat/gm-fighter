@@ -8,9 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=stages1" />
-  <link rel="stylesheet" href="/mobile-lobby.css?v=stages1" />
-  <link rel="stylesheet" href="/touch.css?v=stages1" />
+  <link rel="stylesheet" href="/style.css?v=cup1" />
+  <link rel="stylesheet" href="/mobile-lobby.css?v=cup1" />
+  <link rel="stylesheet" href="/touch.css?v=cup1" />
+  <link rel="stylesheet" href="/tournament.css?v=cup1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -99,6 +100,7 @@
               <span>Đấu với CPU trong phòng (để TV xem)</span>
             </label>
             <button id="btn-stage" class="arcade-btn small-btn ghost-solid stage-btn" type="button">Sàn: <b id="stage-name">Ngẫu nhiên</b></button>
+            <button id="btn-open-cup" class="arcade-btn small-btn ghost-solid hidden" type="button">🏆 MỞ GIẢI</button>
             <button id="btn-ready" class="arcade-btn gold hidden">SẴN SÀNG</button>
             <button id="btn-start-match" class="arcade-btn primary">BẮT ĐẦU TRẬN ĐẤU ⚔</button>
           </div>
@@ -184,6 +186,22 @@
         </div>
       </div>
 
+      <div id="cup-panel" class="cup-panel hidden"><div class="cup-inner">
+        <div class="cup-head"><h2 id="cup-title"></h2><span id="cup-code" class="cup-code"></span></div>
+        <div id="cup-body" class="cup-body"></div>
+        <div id="cup-next" class="cup-next"></div>
+        <div id="cup-mine" class="cup-mine"></div>
+        <div class="cup-actions">
+          <button id="btn-cup-join" class="arcade-btn gold hidden" type="button">THAM GIA</button>
+          <button id="btn-cup-draw" class="arcade-btn primary hidden" type="button">BỐC THĂM</button>
+          <button id="btn-cup-unjoin" class="arcade-btn ghost-solid hidden" type="button">RÚT</button>
+          <button id="btn-cup-withdraw" class="arcade-btn ghost-solid hidden" type="button">BỎ GIẢI</button>
+          <button id="btn-cup-cancel" class="arcade-btn ghost-solid hidden" type="button">HUỶ GIẢI</button>
+          <button id="btn-cup-fullscreen" class="arcade-btn ghost-solid" type="button">⛶ FULL</button>
+          <button id="btn-cup-leave" class="arcade-btn ghost-solid" type="button">THOÁT</button>
+        </div>
+      </div></div>
+
       <div id="touch-controls"></div>
       <div id="match-footer" class="match-footer">
         <div id="controls-bar" class="controls-bar">
@@ -218,6 +236,6 @@
       </div>
     </section>
   </div>
-  <script type="module" src="/src/main.js?v=stages1"></script>
+  <script type="module" src="/src/main.js?v=cup1"></script>
 </body>
 </html>

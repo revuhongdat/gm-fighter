@@ -1,0 +1,75 @@
+/* Bảng giải đấu phủ cả màn hình, vì khung sàn trên điện thoại cầm dọc quá thấp cho sơ đồ. */
+.cup-panel {
+  position: absolute; inset: 0; z-index: 30; container-type: size;
+  background: radial-gradient(ellipse at center, #1b2d50, #05070d 85%); font-weight: 700; text-align: center;
+}
+.cup-inner {
+  --fs: clamp(12px, min(2vw, 3.1vh), 44px);
+  display: flex; flex-direction: column; gap: 1.4cqh; height: 100%; font-size: var(--fs);
+  padding: max(1.6cqh, env(safe-area-inset-top)) max(2.4cqw, env(safe-area-inset-right)) max(1.6cqh, env(safe-area-inset-bottom)) max(2.4cqw, env(safe-area-inset-left));
+}
+.cup-head { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 1.2em; }
+.cup-head h2 { margin: 0; color: var(--gold); font-size: 1.5em; line-height: 1.15; text-shadow: 3px 3px 0 #000; }
+.cup-code { color: #7dd3fc; }
+.cup-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.cup-people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7em; width: 100%; max-width: 60em; }
+.cup-person { display: flex; align-items: center; justify-content: center; gap: .4em; min-width: 0; padding: .7em .6em; background: #0f172a; border: 2px solid var(--gold); border-radius: .5em; font-size: 1.2em; }
+.cup-person span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cup-person.away span, .cup-side.away { opacity: .45; }
+.cup-remove { flex: none; min-width: 40px; min-height: 40px; margin: -.5em 0; border: 2px solid #64748b; border-radius: 8px; background: #334155; color: #fff; font: inherit; cursor: pointer; }
+
+.cup-bracket { display: flex; gap: 3.2em; width: 100%; height: 100%; max-width: 74em; }
+.cup-round { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.cup-round h3 { margin: 0 0 .3em; color: var(--muted); font-size: .85em; letter-spacing: .08em; }
+.cup-matches { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cup-slot { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; }
+.cup-match { width: 100%; background: #0f172a; border: 2px solid #334155; border-radius: .4em; overflow: hidden; }
+.cup-match.current { border-color: var(--gold); box-shadow: 0 0 1em rgba(245,197,66,.45); }
+.cup-side { display: flex; align-items: center; justify-content: space-between; gap: .5em; padding: .16em .6em; line-height: 1.3; }
+.cup-side + .cup-side { border-top: 1px solid #334155; }
+.cup-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cup-score { flex: none; color: #cbd5e1; font-size: .85em; }
+.cup-side.winner .cup-name, .cup-side.winner .cup-score { color: var(--gold); }
+.cup-side.lost { opacity: .5; font-weight: 500; }
+/* Đường nối: mỗi cặp trận chụm vào trận ở vòng sau. */
+.cup-round:not(:last-child) .cup-slot::after {
+  content: ''; position: absolute; left: 100%; width: 1.6em; height: 50%; border: 2px solid #475569; border-left: 0;
+}
+.cup-round:not(:last-child) .cup-slot:nth-child(odd)::after { top: 50%; border-bottom: 0; }
+.cup-round:not(:last-child) .cup-slot:nth-child(even)::after { bottom: 50%; border-top: 0; }
+.cup-round:not(:first-child) .cup-slot::before { content: ''; position: absolute; right: 100%; top: 50%; width: 1.6em; border-top: 2px solid #475569; }
+
+.cup-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .2em 1.4em; }
+.cup-next:empty, .cup-mine:empty { display: none; }
+.cup-count { color: var(--gold); font-variant-numeric: tabular-nums; }
+.cup-pair { display: flex; align-items: center; justify-content: center; gap: .8em; min-width: 0; max-width: 100%; }
+.cup-pair i { color: var(--gold); font-style: normal; }
+.cup-called { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.cup-called b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cup-called small { white-space: nowrap; color: #cbd5e1; font-size: max(11px, .62em); }
+.cup-mine { color: #86efac; }
+.cup-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cup-actions .arcade-btn { min-height: 44px; padding: 6px 14px; font-size: 14px; }
+.cup-actions .arcade-btn:disabled { opacity: .5; cursor: default; }
+#screen-match.cup-on:not(.touch-ui) .tv-next { max-width: 34vw; }
+.cup-on .tv-live-badge > :not(.tv-next) { flex: none; white-space: nowrap; }
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .cup-inner { --fs: clamp(11px, 3.3vh, 15px); gap: 4px; }
+  .cup-head h2 { font-size: 1.2em; }
+  .cup-side { padding: 0 .6em; }
+  .cup-round h3 { margin: 0; }
+  .cup-actions .arcade-btn { min-height: 40px; padding: 2px 12px; }
+}
+/* Cầm dọc: danh sách theo vòng, cuộn dọc được. */
+@media (orientation: portrait) {
+  .cup-inner { --fs: clamp(14px, 3.9vw, 26px); gap: 10px; }
+  .cup-head { flex-direction: column; align-items: center; }
+  .cup-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cup-body { align-items: stretch; overflow-y: auto; }
+  .cup-body:has(.cup-people) { align-items: center; }
+  .cup-bracket { flex-direction: column; gap: 14px; height: max-content; }
+  .cup-round { flex: none; order: var(--list-order); }
+  .cup-matches { gap: 8px; }
+  .cup-round .cup-slot::before, .cup-round .cup-slot::after { display: none; }
+}
