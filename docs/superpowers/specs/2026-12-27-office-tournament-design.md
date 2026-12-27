@@ -1,6 +1,6 @@
 # Thiết kế: Giải đấu văn phòng (chia nhánh, thua là loại)
 
-Ngày 2026-12-27. Trạng thái: **chờ chủ dự án duyệt**. Chủ dự án đã chọn "thua là loại". Các mục ghi **(đề xuất)** được thêm khi viết tài liệu.
+Ngày 2026-12-27. Trạng thái: **chủ dự án đã duyệt**, chọn "thua là loại". Các mục ghi **(đề xuất)** được thêm khi viết tài liệu và đã được duyệt cùng. Các mục ghi **(bổ sung)** được làm rõ sau khi duyệt, từ một lượt soát độc lập.
 
 ## Vì sao làm
 
@@ -31,11 +31,12 @@ Sàn đấu "thắng giữ ghế" hợp để chơi lai rai, nhưng không có �
 
 ## 1. Mở giải và đăng ký
 
-- Khi phòng không có trận nào đang đánh hoặc đang đếm ngược, chủ phòng (P1) thấy nút **MỞ GIẢI** ở màn chọn tướng. Nút luôn hiện, kể cả khi chưa đủ người, để chủ phòng biết là có. Nếu đang bật CPU thì mở giải sẽ tắt CPU.
+- Chủ phòng (P1) thấy nút **MỞ GIẢI** ở màn chọn tướng. **(bổ sung)** Nút có cả trong lúc nghỉ 15 giây giữa hai trận, vì phòng đông thì đó là lúc duy nhất P1 ở màn này. Mở giải sẽ huỷ trận sắp gọi, nên có hỏi lại. Ai đang giữ ghế P1 cũng mở được, vì P1 là chủ phòng theo luật sàn đấu. Nút luôn hiện, kể cả khi chưa đủ người, để chủ phòng biết là có. Nếu đang bật CPU thì mở giải sẽ tắt CPU.
 - Mở giải thì mọi người rời ghế và cùng thấy màn đăng ký. Người mở giải là **người tổ chức**, được đăng ký sẵn. Hàng chờ và chuỗi thắng của phòng bị xoá.
 - Những người khác bấm **THAM GIA**, bấm lại để rút. Tối đa 8 người, đủ 8 thì nút mờ đi. TV không bấm nên chỉ xem.
 - Ai vào phòng bằng **VÀO ĐÁNH** lúc này thì tới màn đăng ký như mọi người, vẫn phải bấm **THAM GIA**.
 - Người tổ chức bấm **BỐC THĂM** khi có từ 3 người, hoặc **HUỶ GIẢI** để phòng trở lại như thường. Màn đăng ký không có giờ hạn.
+- **(bổ sung)** Người đăng ký mà tạm vắng vẫn giữ tên, hiện mờ, và vẫn tính vào số 3 tới 8 người. Người tổ chức xoá được tên đang mờ. Bốc thăm khi còn tên mờ thì được hỏi lại, đồng ý thì họ vẫn có trong sơ đồ.
 - Hai người trùng tên thì người sau được thêm số: "Hà", "Hà 2".
 
 ```
@@ -68,7 +69,8 @@ tối đa 30 giây   thắng 2 hiệp   danh hiệu, ảnh
 ```
 
 - **Gọi, tối đa 30 giây (đề xuất).** Hai người được gọi tới màn chọn tướng, có đồng hồ đếm ngược, tướng dùng gần nhất được chọn sẵn. Cả hai bấm **SẴN SÀNG** thì đánh ngay.
-- Chọn tướng hoặc bấm **SẴN SÀNG** đều tính là có mặt. Hết giờ mà cả hai có mặt thì tự đánh.
+- Chọn tướng hoặc bấm **SẴN SÀNG** là đã nhận lượt. **(bổ sung)** Có mặt nghĩa là đã nhận lượt và không tạm vắng (mục 5). Cả hai đã sẵn sàng mà một người đang tạm vắng thì chờ họ về, tối đa tới khi hết 30 giây.
+- Hết giờ mà cả hai có mặt thì tự đánh.
 - Người đứng trên trong sơ đồ là P1, người dưới là P2. Hai bên như nhau, P1 không có quyền gì thêm khi đang có giải.
 - Luật đánh, số hiệp, máu và danh hiệu giữ nguyên. Sàn theo lựa chọn của người tổ chức trước khi mở giải.
 - Màn kết quả không có **ĐẤU LẠI**, **CHỌN TƯỚNG** và **TIẾP LUÔN**. Nút lưu ảnh vẫn còn.
@@ -94,13 +96,16 @@ Hiện nay máy chủ nhận ra một người qua kết nối của họ, nên 
 - **Tạm vắng** là khi kết nối đứt, khi trang bị ẩn (tắt màn hình, chuyển ứng dụng), hoặc khi máy không trả lời máy chủ quá 10 giây.
 - **Tạm vắng giữa hai trận:** không sao, tên trong sơ đồ mờ đi. Tới lượt mà chưa về thì theo mục 4.
 - **Tạm vắng giữa trận (đề xuất):** trận dừng lại ngay. TV và đối thủ thấy "HÀ mất kết nối · chờ 30". Về kịp thì đếm 3 giây rồi đánh tiếp đúng chỗ đang dở.
-- Mỗi người có **tổng cộng 30 giây chờ cho cả trận**, không tính lại sau mỗi lần, để không ai tắt màn hình câu giờ. Hết 30 giây thì thua trận đó. Cả hai cùng vắng thì ai hết giờ trước thua trước. Hết cùng lúc thì theo dòng "cả hai không có mặt".
+- Mỗi người có **tổng cộng 30 giây chờ cho cả trận**, không tính lại sau mỗi lần, để không ai tắt màn hình câu giờ. Hết 30 giây thì thua trận đó.
+- **(bổ sung)** Mỗi lần vắng tính ít nhất 5 giây, dù về ngay, để không ai bật tắt màn hình liên tục phá đòn của đối thủ.
+- **(bổ sung)** Người đang vắng không thể thắng. Một người hết giờ trong lúc đối thủ cũng vắng thì chờ tiếp: đối thủ về kịp thì thắng, đối thủ cũng hết giờ thì theo dòng "cả hai không có mặt".
 - **Về lại khi trang còn mở:** tự nối lại và về đúng chỗ, không phải bấm gì.
 - **Về lại sau khi tải lại hoặc đóng trang:** màn đầu có nút **VÀO LẠI GIẢI**, kèm tên và mã phòng. Nút chỉ hiện khi giải đó còn đang chạy.
 - Cùng một mã mở ở hai nơi thì nơi mới nhất được giữ chỗ, nơi cũ thành khán giả.
 - Nút **Thoát** trong giải: người còn trong giải được hỏi "Thoát là bỏ giải". Đồng ý thì tính như **BỎ GIẢI**.
 - Người tổ chức vắng quá 30 giây thì quyền **BỐC THĂM** và **HUỶ GIẢI** chuyển cho người đăng ký sớm nhất đang có mặt.
-- Không còn kết nối nào trong phòng thì giữ giải thêm 2 phút rồi mới xoá phòng.
+- **(bổ sung)** Không còn người nào chưa bị loại có mặt, ví dụ khi Wi-Fi cả văn phòng rớt, thì mọi đồng hồ dừng và không ai bị xử thua, dù TV còn nối hay không. Người đầu tiên về thì giải chạy tiếp, trận đang gọi được đếm lại 30 giây. Sau 2 phút không ai về thì huỷ giải; phòng không còn kết nối nào thì xoá luôn.
+- **(bổ sung)** TV và khán giả cũng tự nối lại khi đang có giải. Họ không có chỗ để giữ nên chỉ vào lại phòng như khán giả.
 
 Phòng thường giữ nguyên cách cũ: đứt kết nối là thoát phòng.
 
