@@ -7,7 +7,7 @@ import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.j
 import { SoundEngine } from './audio.js?v=cup1';
 import { NetworkClient } from './network.js?v=cup1';
 import { GameRenderer } from './renderer.js?v=cup1';
-import { matchTag, stillIn } from './cup-text.js?v=cup1';
+import { matchTag, personName, stillIn } from './cup-text.js?v=cup1';
 import { renderCup, renderCupClock } from './cup-view.js?v=cup1';
 import { cardFileName, drawResultCard } from './result-card.js?v=cup1';
 import { TouchControls, touchLayout } from './touch.js?v=cup1';
@@ -138,7 +138,17 @@ function showError(targetId, message) {
   el._timer = setTimeout(() => el.classList.add('hidden'), 3500);
 }
 
+let lastHeard = 0;
 const net = new NetworkClient((msg) => {
+  lastHeard = performance.now();
+  if (returning && ['error', 'cup_lost', 'joined'].includes(msg.type)) stopReturning();
+  if (msg.type === 'cup_lost' || (msg.type === 'error' && appState.cup)) {
+    appState.cupSeat ??= loadCupSeat();
+    forgetCupSeat();
+    leaveToTitle();
+    showError('title-error', 'Giải đấu này đã kết thúc hoặc không còn phòng.');
+    return;
+  }
   if (msg.type === 'error') {
     showError(screens.title.classList.contains('active') ? 'title-error' : 'select-error', msg.message);
     return;
@@ -170,8 +180,11 @@ const net = new NetworkClient((msg) => {
     appState.roomStageChoice = msg.stage;
     appState.roomPlayers = msg.players;
     appState.arena = { ...msg.arena, endsAt: performance.now() + 1000 * (msg.arena?.secondsLeft || 0) };
-    appState.cup = msg.cup ? { ...msg.cup, endsAt: performance.now() + 1000 * msg.cup.secondsLeft } : null;
-    if (!appState.cup) appState.cupSeat = null;
+    const endsAt = ({ secondsLeft: left }) => performance.now() + 1000 * left;
+    appState.cup = msg.cup && {
+      ...msg.cup, endsAt: endsAt(msg.cup), paused: msg.cup.paused?.map((p) => ({ ...p, endsAt: endsAt(p) })),
+    };
+    if (!appState.cup && appState.cupSeat) forgetCupSeat();
     appState.broken = msg.broken || null;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
     if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
@@ -191,7 +204,14 @@ const net = new NetworkClient((msg) => {
     return;
   }
   if (msg.type === 'cup_seat') {
-    appState.cupSeat = msg;
+    appState.cupSeat = { code: msg.code, id: msg.id, key: msg.key, name: msg.name };
+    saveCupSeat();
+    reportPresence();
+    return;
+  }
+  // Chỗ này vừa được mở ở máy khác.
+  if (msg.type === 'cup_moved') {
+    appState.cupSeat = null;
     return;
   }
   if (msg.type === 'queue_status') {
@@ -231,6 +251,111 @@ const net = new NetworkClient((msg) => {
     document.getElementById('btn-disconnect-save').classList.toggle('hidden', !appState.result);
     document.getElementById('disconnect-panel').classList.remove('hidden');
   }
+}, returnToCup);
+
+// ---- Giải đấu: giữ chỗ và tự vào lại ----
+
+const SEAT_KEY = 'gymo-cup-seat';
+const RETURN_DELAYS = [0, 1000, 2000, 4000, 5000]; // Từ lần thứ năm thì mỗi 5 giây
+let returning = null; // { tries, timer } khi đang tìm cách vào lại
+
+function saveCupSeat() {
+  try { localStorage.setItem(SEAT_KEY, JSON.stringify(appState.cupSeat)); } catch { /* Tải lại trang thì mất chỗ. */ }
+}
+
+function loadCupSeat() {
+  try { return JSON.parse(localStorage.getItem(SEAT_KEY)); } catch { return null; }
+}
+
+function forgetCupSeat() {
+  // Không xoá nhầm chỗ mà một thẻ khác của trình duyệt đang giữ.
+  if (loadCupSeat()?.key === appState.cupSeat?.key) {
+    try { localStorage.removeItem(SEAT_KEY); } catch { /* Không có gì để xoá. */ }
+  }
+  appState.cupSeat = null;
+}
+
+function reportPresence() {
+  if (appState.cupSeat) net.send({ type: 'presence', hidden: document.hidden });
+}
+
+function stopReturning() {
+  clearTimeout(returning?.timer);
+  returning = null;
+  document.getElementById('reconnecting').classList.add('hidden');
+}
+
+// Chỉ tự nối lại khi phòng đang có giải. TV và khán giả không có chỗ nên vào lại như người xem.
+function returnToCup() {
+  if (!appState.cup || !appState.roomCode) return;
+  clearInputs();
+  document.getElementById('reconnecting').classList.remove('hidden');
+  returning = { tries: 0, timer: null };
+  tryReturn();
+}
+
+function tryReturn() {
+  if (!returning) return;
+  clearTimeout(returning.timer);
+  const delay = RETURN_DELAYS[Math.min(returning.tries, RETURN_DELAYS.length - 1)];
+  returning.tries += 1;
+  returning.timer = setTimeout(async () => {
+    try {
+      await net.connect();
+      if (!returning) return;
+      const { cupSeat, roomCode, myName } = appState;
+      net.send(cupSeat
+        ? { type: 'cup_rejoin', code: cupSeat.code, key: cupSeat.key }
+        : { type: 'join_room', code: roomCode, role: 'spectator', name: myName });
+    } catch { tryReturn(); }
+  }, delay);
+}
+
+function returnNow() {
+  if (!returning) return;
+  returning.tries = 0;
+  tryReturn();
+}
+// Máy vừa thức dậy hoặc đổi mạng: kết nối cũ có thể đã chết mà trình duyệt chưa biết.
+// Máy chủ luôn trả lời presence, nên im lặng nghĩa là phải nối lại.
+function checkAlive() {
+  if (returning) { returnNow(); return; }
+  if (!appState.cupSeat) return;
+  const asked = performance.now();
+  reportPresence();
+  setTimeout(() => {
+    if (lastHeard >= asked || returning || document.hidden || !appState.cupSeat) return;
+    net.disconnect();
+    returnToCup();
+  }, 2500);
+}
+window.addEventListener('online', checkAlive);
+
+async function offerCupReturn() {
+  const button = document.getElementById('btn-cup-return');
+  const seat = loadCupSeat();
+  button.classList.add('hidden');
+  if (!seat?.code || !seat.key) return;
+  try {
+    const res = await fetch(`/api/cups/${encodeURIComponent(seat.code)}`, { cache: 'no-store' });
+    const { running } = await res.json();
+    if (!running) { localStorage.removeItem(SEAT_KEY); return; }
+  } catch { return; }
+  button.textContent = `🏆 VÀO LẠI GIẢI · ${seat.name} · ${seat.code}`;
+  button.classList.remove('hidden');
+}
+
+document.getElementById('btn-cup-return').addEventListener('click', async () => {
+  sound.unlock();
+  const seat = loadCupSeat();
+  if (!seat) return;
+  appState.myName = seat.name;
+  try {
+    await net.connect();
+    net.send({ type: 'cup_rejoin', code: seat.code, key: seat.key });
+  } catch {
+    showError('title-error', 'Không kết nối được server WebSocket!');
+  }
 });
 
 function updateRoomBadges() {
@@ -256,8 +381,8 @@ function updateRoomBadges() {
   tvBadge.classList.toggle('hidden', !(appState.mode === 'spectator' || (appState.mode === 'online' && screens.match.classList.contains('active'))));
 }
 
-const secondsLeft = () =>
-  Math.max(0, Math.ceil(((appState.cup || appState.arena).endsAt - performance.now()) / 1000));
+const secondsUntil = (time) => Math.max(0, Math.ceil((time - performance.now()) / 1000));
+const secondsLeft = () => secondsUntil((appState.cup || appState.arena).endsAt);
 
 function setLine(id, text) {
   const el = document.getElementById(id);
@@ -293,6 +418,7 @@ function renderArena() {
   const missed = watching && appState.missedTurn;
   const upNext = next.length ? `Kế tiếp: ${next[0]}` : '';
   const myTurn = appState.queuePosition === 1 ? 'Sắp tới lượt bạn' : '';
+  renderCupPause();
   setLine('tv-next', watching ? (cupStep === 'fight' ? matchTag(appState.cup) : missed ? 'Bạn đã lỡ lượt' : myTurn || upNext) : '');
   renderCupPanel();
 
@@ -319,6 +445,31 @@ const cupOnScreen = () => Boolean(appState.cup) && appState.mode === 'spectator'
   ['signup', 'call', 'champion'].includes(appState.cup.step);
 
 let drawnCup = null;
+
+function renderCupPause() {
+  const { cup } = appState;
+  const paused = cup?.step === 'paused' && screens.match.classList.contains('active');
+  const panel = document.getElementById('cup-pause');
+  const changed = paused === panel.classList.contains('hidden');
+  if (changed) {
+    panel.classList.toggle('hidden', !paused);
+    touch.root.inert = appState.showedResult;
+    if (paused) clearInputs();
+    appState.lastSentInputJson = ''; // Máy chủ đã xoá phím, nên phím nào còn giữ phải gửi lại
+  }
+  if (!paused) {
+    if (changed) sendInput();
+    return;
+  }
+  touch.root.inert = true;
+  const lines = cup.paused.map(({ id, endsAt }) =>
+    `${personName(cup, id)} mất kết nối · chờ ${secondsUntil(endsAt)}`);
+  panel.replaceChildren(...(lines.length ? lines : [`Tiếp tục sau ${secondsLeft()}`]).map((text) => {
+    const line = document.createElement('div');
+    line.textContent = text;
+    return line;
+  }));
+}
 
 // Sơ đồ chỉ dựng lại khi có tin mới, đồng hồ thì chạy mỗi nhịp.
 function renderCupPanel() {
@@ -662,6 +813,8 @@ function stopRenderLoop() {
 }
 
 function leaveToTitle() {
+  stopReturning();
+  if (appState.cupSeat) forgetCupSeat();
   forgetResult();
   stopRenderLoop();
   showScreen('title');
@@ -673,7 +826,6 @@ function leaveToTitle() {
   appState.aiInRoom = false;
   appState.arena = {};
   appState.cup = null;
-  appState.cupSeat = null;
   appState.broken = null;
   appState.missedTurn = false;
   renderArena();
@@ -729,7 +881,15 @@ function releaseInputs() {
   pauseLocal(true);
 }
 window.addEventListener('blur', releaseInputs);
-document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInputs(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseInputs();
+  else {
+    appState.answeredCall = appState.ready; // Cả phòng cùng vắng thì máy chủ gọi lại từ đầu
+    checkAlive();
+    return;
+  }
+  reportPresence();
+});
 // Khi xoay máy, vị trí cũ của cần ảo không còn khớp với ngón tay.
 matchMedia('(orientation: landscape)').addEventListener('change', () => touch.reset());
 touchLayout.addEventListener('change', () => {
@@ -977,6 +1137,7 @@ document.getElementById('btn-fullscreen').addEventListener('click', () => {
 
 (async function init() {
   renderer.loadAssets();
+  offerCupReturn();
   try {
     const res = await fetch('/api/server-info');
     const info = await res.json();

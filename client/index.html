@@ -26,6 +26,7 @@
         <p class="title-subtitle">Đấu trường nội bộ — Đấm đá, Nhảy phi cước & Combo chưởng</p>
 
         <div class="mode-grid">
+          <button id="btn-cup-return" class="arcade-btn gold hidden" type="button"></button>
           <button id="btn-mode-ai" class="arcade-btn primary">
             <span class="btn-icon">🤖</span>
             <span><strong>ĐẤU VỚI AI</strong><small>Chọn CPU Dễ, Vừa hoặc Khó</small></span>
@@ -116,6 +117,7 @@
       </div>
     </section>
 
+    <div id="reconnecting" class="reconnecting hidden" role="status">Mất kết nối, đang vào lại…</div>
     <div id="card-toast" class="card-toast hidden" role="status">
       <span>Ảnh kết quả trận vừa rồi</span>
       <button id="btn-toast-save" class="arcade-btn small-btn gold">LƯU ẢNH</button>
@@ -155,6 +157,8 @@
             <button id="btn-match-menu" class="arcade-btn small-btn ghost-solid">MENU</button>
           </div>
         </div>
+
+        <div id="cup-pause" class="cup-pause hidden" role="status"></div>
 
         <div id="next-match-panel" class="next-match hidden"><div class="next-body">
           <div id="next-title" class="next-title"></div>

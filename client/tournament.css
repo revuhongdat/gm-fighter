@@ -54,6 +54,10 @@
 #screen-match.cup-on:not(.touch-ui) .tv-next { max-width: 34vw; }
 .cup-on .tv-live-badge > :not(.tv-next) { flex: none; white-space: nowrap; }
 
+.cup-pause { position: absolute; inset: 0; z-index: 23; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; background: rgba(6,10,20,.72); color: var(--gold); font-size: clamp(15px, 3vw, 44px); font-weight: 700; text-align: center; text-shadow: 2px 2px 0 #000; }
+.cup-pause div { max-width: 94%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reconnecting { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 50; padding: 14px 22px; background: #111827; border: 2px solid var(--gold); border-radius: 10px; font-weight: 700; text-align: center; }
+
 @media (orientation: landscape) and (max-height: 480px) {
   .cup-inner { --fs: clamp(11px, 3.3vh, 15px); gap: 4px; }
   .cup-head h2 { font-size: 1.2em; }

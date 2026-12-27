@@ -1,6 +1,8 @@
 export class NetworkClient {
-  constructor(onMessage) {
+  // onClose: kết nối đang mở bị đứt, không phải do disconnect().
+  constructor(onMessage, onClose = () => {}) {
     this.onMessage = onMessage;
+    this.onClose = onClose;
     this.ws = null;
     this.connected = false;
     this.pending = null;
@@ -13,7 +15,8 @@ export class NetworkClient {
     this.pending = new Promise((resolve, reject) => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${protocol}//${window.location.host}`;
-      this.ws = new WebSocket(url);
+      const ws = new WebSocket(url);
+      this.ws = ws;
 
       this.ws.addEventListener('open', () => {
         this.connected = true;
@@ -27,8 +30,10 @@ export class NetworkClient {
         }
       });
       this.ws.addEventListener('close', () => {
+        const dropped = this.connected && this.ws === ws;
         this.connected = false;
         reject(new Error('WebSocket đã đóng'));
+        if (dropped) this.onClose();
       });
       this.ws.addEventListener('error', (err) => {
         this.connected = false;
