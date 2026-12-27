@@ -60,6 +60,8 @@
 .cup-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .cup-actions .arcade-btn { min-height: 44px; padding: 6px 14px; font-size: 14px; }
 .cup-actions .arcade-btn:disabled { opacity: .5; cursor: default; }
+/* Nhường chỗ cho nút bỏ giải và huỷ giải. */
+.cup-on.touch-ui #btn-toggle-crt { display: none; }
 #screen-match.cup-on:not(.touch-ui) .tv-next { max-width: 34vw; }
 .cup-on .tv-live-badge > :not(.tv-next) { flex: none; white-space: nowrap; }
 

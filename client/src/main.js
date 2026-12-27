@@ -183,6 +183,8 @@ const net = new NetworkClient((msg) => {
     appState.arena = { ...msg.arena, endsAt: performance.now() + 1000 * (msg.arena?.secondsLeft || 0) };
     const endsAt = ({ secondsLeft: left }) => performance.now() + 1000 * left;
     const cupEnded = appState.cup && !msg.cup;
+    // Giải mới thì bỏ ảnh của giải trước.
+    if (msg.cup?.step === 'signup' && !appState.cup) forgetResult();
     appState.cup = msg.cup && {
       ...msg.cup, endsAt: endsAt(msg.cup), paused: msg.cup.paused?.map((p) => ({ ...p, endsAt: endsAt(p) })),
     };
@@ -474,7 +476,8 @@ function renderCupPause() {
     if (changed) sendInput();
     return;
   }
-  touch.root.inert = true;
+  // Đếm ngược thì cho đặt ngón tay sẵn, máy chủ chưa nhận phím.
+  touch.root.inert = cup.paused.length > 0;
   const lines = cup.paused.map(({ id, endsAt }) =>
     `${personName(cup, id)} mất kết nối · chờ ${secondsUntil(endsAt)}`);
   panel.replaceChildren(...(lines.length ? lines : [`Tiếp tục sau ${secondsLeft()}`]).map((text) => {
@@ -489,10 +492,19 @@ function renderCupPanel() {
   const { cup } = appState;
   screens.match.classList.toggle('cup-on', Boolean(cup));
   document.getElementById('cup-panel').classList.toggle('hidden', !cupOnScreen());
+  // Hai nút này phải bấm được ở mọi bước, cả khi đang chọn tướng hay đang đánh.
+  const myId = appState.cupSeat?.id;
+  const exits = {
+    withdraw: Boolean(cup) && stillIn(cup, myId),
+    cancel: Boolean(cup) && cup.step !== 'champion' && cup.organizerId === myId,
+  };
+  for (const button of document.querySelectorAll('[data-cup-exit]')) {
+    button.classList.toggle('hidden', !exits[button.dataset.cupExit]);
+  }
   if (!cupOnScreen()) return;
   if (drawnCup !== cup) {
     keepCupCard(cup);
-    renderCup(cup, { myId: appState.cupSeat?.id, roomCode: appState.roomCode, canSave: Boolean(appState.result?.cup) });
+    renderCup(cup, { myId, roomCode: appState.roomCode, canSave: Boolean(appState.result?.cup) });
   }
   drawnCup = cup;
   renderCupClock(cup, appState.roomPlayers, secondsLeft());
@@ -852,6 +864,7 @@ function leaveToTitle() {
   renderArena();
   screens.match.classList.remove('tv-mode');
   document.getElementById('tv-live-badge').classList.add('hidden');
+  offerCupReturn();
 }
 
 // Nút thoát: người còn trong giải được hỏi lại.
@@ -905,7 +918,7 @@ window.addEventListener('blur', releaseInputs);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) releaseInputs();
   else {
-    appState.answeredCall = appState.ready; // Cả phòng cùng vắng thì máy chủ gọi lại từ đầu
+    if (appState.cup) appState.answeredCall = appState.ready; // Cả phòng cùng vắng thì máy chủ gọi lại từ đầu
     checkAlive();
     return;
   }
@@ -1113,14 +1126,19 @@ for (const [id, type, question] of [
   ['btn-cup-join', 'cup_join'],
   ['btn-cup-unjoin', 'cup_unjoin'],
   ['btn-cup-draw', 'cup_draw', () => someoneAway() && `Đang vắng: ${someoneAway()}. Vẫn bốc thăm?`],
-  ['btn-cup-withdraw', 'cup_withdraw', () => 'Bỏ giải thì không vào lại được. Bạn chắc chứ?'],
-  ['btn-cup-cancel', 'cup_cancel', () => 'Huỷ cả giải đấu?'],
   ['btn-cup-end', 'cup_end'],
 ]) {
   document.getElementById(id).addEventListener('click', () => {
     sound.unlock();
     const text = question?.();
     if (!text || window.confirm(text)) net.send({ type });
+  });
+}
+const EXIT_QUESTIONS = { withdraw: 'Bỏ giải thì không vào lại được. Bạn chắc chứ?', cancel: 'Huỷ cả giải đấu?' };
+for (const button of document.querySelectorAll('[data-cup-exit]')) {
+  button.addEventListener('click', () => {
+    const exit = button.dataset.cupExit;
+    if (window.confirm(EXIT_QUESTIONS[exit])) net.send({ type: `cup_${exit}` });
   });
 }
 document.getElementById('cup-body').addEventListener('click', ({ target }) => {

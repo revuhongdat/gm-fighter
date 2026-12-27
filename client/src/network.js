@@ -30,15 +30,15 @@ export class NetworkClient {
         }
       });
       this.ws.addEventListener('close', () => {
-        const dropped = this.connected && this.ws === ws;
-        this.connected = false;
+        // Ổ cắm cũ có thể báo đóng rất muộn, khi đã có kết nối mới.
+        const current = this.ws === ws;
+        const dropped = this.connected && current;
+        if (current) this.connected = false;
         reject(new Error('WebSocket đã đóng'));
         if (dropped) this.onClose();
       });
-      this.ws.addEventListener('error', (err) => {
-        this.connected = false;
-        reject(err);
-      });
+      // Trình duyệt luôn báo close ngay sau error, nên việc rớt mạng để close lo.
+      this.ws.addEventListener('error', reject);
     }).finally(() => { this.pending = null; });
     return this.pending;
   }

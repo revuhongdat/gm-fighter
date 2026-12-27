@@ -104,6 +104,8 @@
             <button id="btn-open-cup" class="arcade-btn small-btn ghost-solid hidden" type="button">🏆 MỞ GIẢI</button>
             <button id="btn-ready" class="arcade-btn gold hidden">SẴN SÀNG</button>
             <button id="btn-start-match" class="arcade-btn primary">BẮT ĐẦU TRẬN ĐẤU ⚔</button>
+            <button class="arcade-btn small-btn ghost-solid hidden" type="button" data-cup-exit="withdraw">BỎ GIẢI</button>
+            <button class="arcade-btn small-btn ghost-solid hidden" type="button" data-cup-exit="cancel">HUỶ GIẢI</button>
           </div>
           <div id="select-error" class="error-toast hidden"></div>
         </div>
@@ -201,8 +203,8 @@
           <button id="btn-cup-save" class="arcade-btn gold hidden" type="button">LƯU ẢNH</button>
           <button id="btn-cup-end" class="arcade-btn primary hidden" type="button">KẾT THÚC GIẢI</button>
           <button id="btn-cup-unjoin" class="arcade-btn ghost-solid hidden" type="button">RÚT</button>
-          <button id="btn-cup-withdraw" class="arcade-btn ghost-solid hidden" type="button">BỎ GIẢI</button>
-          <button id="btn-cup-cancel" class="arcade-btn ghost-solid hidden" type="button">HUỶ GIẢI</button>
+          <button id="btn-cup-withdraw" data-cup-exit="withdraw" class="arcade-btn ghost-solid hidden" type="button">BỎ GIẢI</button>
+          <button id="btn-cup-cancel" data-cup-exit="cancel" class="arcade-btn ghost-solid hidden" type="button">HUỶ GIẢI</button>
           <button id="btn-cup-fullscreen" class="arcade-btn ghost-solid" type="button">⛶ FULL</button>
           <button id="btn-cup-leave" class="arcade-btn ghost-solid" type="button">THOÁT</button>
         </div>
@@ -237,6 +239,8 @@
           <button id="btn-toggle-sfx" class="tool-btn">🔔 SFX</button>
           <button id="btn-toggle-crt" class="tool-btn">📺 CRT</button>
           <button id="btn-fullscreen" class="tool-btn">⛶ Full</button>
+          <button class="tool-btn danger hidden" data-cup-exit="withdraw">Bỏ giải</button>
+          <button class="tool-btn danger hidden" data-cup-exit="cancel">Huỷ giải</button>
           <button id="btn-leave-match" class="tool-btn danger">Thoát</button>
         </div>
       </div>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   drawBracket, finalists, isFinished, nextMatch, recordResult, standing, withdraw,
 } from '../server/bracket.js';
+import { NetworkClient } from '../client/src/network.js';
 import { cupCardFileName } from '../client/src/cup-card.js';
 import { matchName, matchTag, personalLine, roundName, sideNote, sideText, stillIn } from '../client/src/cup-text.js';
 
@@ -289,6 +290,40 @@ test('ô trong sơ đồ và tên tệp ảnh', () => {
   const eight = cupOf(8);
   eight.championId = 1;
   assert.equal(cupCardFileName(eight), 'gymo-giai-dau-dat-8-nguoi.png');
+});
+
+test('nhà vô địch thoát thì không bị báo là bỏ giải', () => {
+  const cup = cupOf(4);
+  play(cup.bracket); play(cup.bracket); play(cup.bracket); cup.sync();
+  assert.equal(stillIn(cup, cup.championId), false);
+});
+
+console.log('Kết nối của trình duyệt');
+
+test('ổ cắm cũ đóng muộn không làm hỏng kết nối mới', () => {
+  const sockets = [];
+  globalThis.window = { location: { protocol: 'http:', host: 'x' } };
+  globalThis.WebSocket = class extends EventTarget {
+    static OPEN = 1;
+    readyState = 0;
+    constructor() { super(); sockets.push(this); }
+    open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
+    close() { this.readyState = 2; }
+    die() { this.readyState = 3; this.dispatchEvent(new Event('error')); this.dispatchEvent(new Event('close')); }
+  };
+  let drops = 0;
+  const net = new NetworkClient(() => {}, () => { drops += 1; });
+  net.connect().catch(() => {});
+  sockets[0].open();
+  net.disconnect(); // Kết nối chết lặng, trang tự bỏ rồi nối lại
+  net.pending = null; // Lần bắt tay đầu đã xong; ở đây chưa kịp qua một nhịp
+  net.connect().catch(() => {});
+  sockets[1].open();
+  sockets[0].die();
+  assert.equal(net.connected, true);
+  assert.equal(drops, 0);
+  sockets[1].die();
+  assert.equal(drops, 1, 'Lần rớt sau vẫn phải được báo để tự vào lại');
 });
 
 if (failures.length) {

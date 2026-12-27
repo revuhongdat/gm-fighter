@@ -27,7 +27,7 @@ const lostIn = (bracket, id) => inOrder(bracket).find(({ match }) => match.done 
 
 // Thoát lúc này có mất chỗ trong giải không.
 export function stillIn(cup, id) {
-  return Boolean(cup.bracket) && cup.entrants.some((e) => e.id === id) &&
+  return Boolean(cup.bracket) && !cup.bracket.rounds.at(-1)[0].done && cup.entrants.some((e) => e.id === id) &&
     !cup.bracket.out[id] && !lostIn(cup.bracket, id);
 }
 

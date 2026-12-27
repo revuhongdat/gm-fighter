@@ -1,5 +1,5 @@
 import { getFighterConfig } from '../../shared/fighters.js?v=cup1';
-import { matchName, personName, personalLine, roundName, sideNote, sideText, stillIn } from './cup-text.js?v=cup1';
+import { matchName, personName, personalLine, roundName, sideNote, sideText } from './cup-text.js?v=cup1';
 
 const MIN_ENTRANTS = 3;
 const MAX_ENTRANTS = 8;
@@ -121,8 +121,6 @@ export function renderCup(cup, { myId, roomCode, canSave }) {
   show('btn-cup-draw', signUp && organizer);
   byId('btn-cup-draw').disabled = count < MIN_ENTRANTS;
   byId('btn-cup-draw').textContent = count < MIN_ENTRANTS ? `CẦN ${MIN_ENTRANTS} NGƯỜI` : 'BỐC THĂM';
-  show('btn-cup-withdraw', cup.step === 'call' && stillIn(cup, myId));
-  show('btn-cup-cancel', !ended && organizer);
   show('btn-cup-save', ended && canSave);
   show('btn-cup-end', ended && organizer);
 }
