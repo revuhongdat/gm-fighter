@@ -1,4 +1,5 @@
-import { matchName, personName, personalLine, roundName, stillIn } from './cup-text.js?v=cup1';
+import { getFighterConfig } from '../../shared/fighters.js?v=cup1';
+import { matchName, personName, personalLine, roundName, sideNote, sideText, stillIn } from './cup-text.js?v=cup1';
 
 const MIN_ENTRANTS = 3;
 const MAX_ENTRANTS = 8;
@@ -31,19 +32,6 @@ function signUpList(cup, organizer) {
   return list;
 }
 
-function sideText(cup, match, round, id) {
-  if (id !== null) return personName(cup, id);
-  if (round === 0) return '(thẳng)';
-  return match.done ? '—' : '?';
-}
-
-function sideNote(cup, match, id, i) {
-  if (match.score) return String(match.score[i]);
-  if (id === null || !match.done || match.winner === id) return '';
-  if (cup.bracket.out[id]) return 'bỏ giải';
-  return match.note === 'absent' ? 'vắng' : '';
-}
-
 function matchBox(cup, match, round, index) {
   const box = el('div', 'cup-match');
   const { current } = cup;
@@ -53,13 +41,31 @@ function matchBox(cup, match, round, index) {
     side.classList.toggle('winner', match.done && id !== null && match.winner === id);
     side.classList.toggle('lost', match.done && match.winner !== id);
     side.classList.toggle('away', !match.done && Boolean(cup.entrants.find((e) => e.id === id)?.away));
-    side.append(el('span', 'cup-name', sideText(cup, match, round, id)), el('span', 'cup-score', sideNote(cup, match, id, i)));
+    side.append(el('span', 'cup-name', sideText(cup, match, round, i)), el('span', 'cup-score', sideNote(cup, match, i)));
     box.append(side);
   });
   return box;
 }
 
-export function bracketView(cup) {
+function championView(cup) {
+  const root = el('div', 'cup-final');
+  const champion = cup.entrants.find((e) => e.id === cup.championId);
+  if (champion) {
+    const hero = el('div', 'cup-champion');
+    const portrait = el('img', '');
+    portrait.src = getFighterConfig(champion.fighterId).assets.portrait;
+    portrait.alt = '';
+    const words = el('div', '');
+    words.append(el('small', '', 'NHÀ VÔ ĐỊCH'), el('strong', '', champion.name));
+    if (cup.runnerUpId !== null) words.append(el('span', '', `Á quân: ${personName(cup, cup.runnerUpId)}`));
+    hero.append(portrait, words);
+    root.append(hero);
+  }
+  root.append(bracketView(cup));
+  return root;
+}
+
+function bracketView(cup) {
   const { size, rounds } = cup.bracket;
   const root = el('div', 'cup-bracket');
   rounds.forEach((matches, round) => {
@@ -81,6 +87,7 @@ export function bracketView(cup) {
 // Dòng gọi trận, chạy lại mỗi nhịp đồng hồ.
 export function renderCupClock(cup, players, seconds) {
   const line = byId('cup-next');
+  if (cup.step === 'champion') { line.textContent = `Về phòng chờ sau ${seconds}`; return; }
   if (cup.step !== 'call') { line.replaceChildren(); return; }
   const { bracket: { size, rounds }, current: { round, index } } = cup;
   const match = rounds[round][index];
@@ -97,14 +104,16 @@ export function renderCupClock(cup, players, seconds) {
   line.replaceChildren(el('span', 'cup-count', `${matchName(size, round, index)} · ${seconds}`), pair);
 }
 
-export function renderCup(cup, { myId, roomCode }) {
+export function renderCup(cup, { myId, roomCode, canSave }) {
+  const ended = cup.step === 'champion';
   const signUp = cup.step === 'signup';
   const organizer = cup.organizerId === myId && myId !== undefined;
   const joined = cup.entrants.some((e) => e.id === myId);
   const count = cup.entrants.length;
-  byId('cup-title').textContent = signUp ? `GIẢI ĐẤU VĂN PHÒNG · ${count}/${MAX_ENTRANTS}` : 'GIẢI ĐẤU VĂN PHÒNG';
+  byId('cup-title').textContent = signUp ? `GIẢI ĐẤU VĂN PHÒNG · ${count}/${MAX_ENTRANTS}`
+    : ended && cup.championId === null ? 'GIẢI KẾT THÚC, KHÔNG CÓ NHÀ VÔ ĐỊCH' : 'GIẢI ĐẤU VĂN PHÒNG';
   byId('cup-code').textContent = signUp ? `Vào phòng bằng mã ${roomCode}` : roomCode;
-  byId('cup-body').replaceChildren(signUp ? signUpList(cup, organizer) : bracketView(cup));
+  byId('cup-body').replaceChildren(signUp ? signUpList(cup, organizer) : ended ? championView(cup) : bracketView(cup));
   byId('cup-mine').textContent = personalLine(cup, myId);
   show('btn-cup-join', signUp && !joined);
   byId('btn-cup-join').disabled = count >= MAX_ENTRANTS;
@@ -113,5 +122,7 @@ export function renderCup(cup, { myId, roomCode }) {
   byId('btn-cup-draw').disabled = count < MIN_ENTRANTS;
   byId('btn-cup-draw').textContent = count < MIN_ENTRANTS ? `CẦN ${MIN_ENTRANTS} NGƯỜI` : 'BỐC THĂM';
   show('btn-cup-withdraw', cup.step === 'call' && stillIn(cup, myId));
-  show('btn-cup-cancel', cup.step !== 'champion' && organizer);
+  show('btn-cup-cancel', !ended && organizer);
+  show('btn-cup-save', ended && canSave);
+  show('btn-cup-end', ended && organizer);
 }

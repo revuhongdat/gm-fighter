@@ -39,6 +39,15 @@
 .cup-round:not(:last-child) .cup-slot:nth-child(even)::after { bottom: 50%; border-top: 0; }
 .cup-round:not(:first-child) .cup-slot::before { content: ''; position: absolute; right: 100%; top: 50%; width: 1.6em; border-top: 2px solid #475569; }
 
+.cup-final { display: flex; align-items: center; gap: 2em; width: 100%; height: 100%; }
+.cup-final .cup-bracket { flex: 1; min-width: 0; font-size: .85em; }
+.cup-champion { flex: 0 0 28%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .6em; }
+.cup-champion img { width: min(100%, 38cqh); aspect-ratio: 1; object-fit: cover; border: max(3px, .3em) solid var(--gold); border-radius: 10%; image-rendering: pixelated; }
+.cup-champion div { display: flex; flex-direction: column; min-width: 0; max-width: 100%; line-height: 1.2; }
+.cup-champion small { font-size: 1em; }
+.cup-champion strong { color: var(--gold); font-size: 1.7em; overflow-wrap: anywhere; }
+.cup-champion span { color: #cbd5e1; overflow-wrap: anywhere; }
+
 .cup-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .2em 1.4em; }
 .cup-next:empty, .cup-mine:empty { display: none; }
 .cup-count { color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -72,6 +81,10 @@
   .cup-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cup-body { align-items: stretch; overflow-y: auto; }
   .cup-body:has(.cup-people) { align-items: center; }
+  .cup-final { flex-direction: column; gap: 14px; height: max-content; }
+  .cup-final .cup-bracket { flex: none; font-size: 1em; }
+  .cup-champion { flex: none; flex-direction: row; justify-content: center; gap: 14px; width: 100%; text-align: left; }
+  .cup-champion img { width: 112px; flex: none; }
   .cup-bracket { flex-direction: column; gap: 14px; height: max-content; }
   .cup-round { flex: none; order: var(--list-order); }
   .cup-matches { gap: 8px; }

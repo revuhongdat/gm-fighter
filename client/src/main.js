@@ -7,6 +7,7 @@ import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.j
 import { SoundEngine } from './audio.js?v=cup1';
 import { NetworkClient } from './network.js?v=cup1';
 import { GameRenderer } from './renderer.js?v=cup1';
+import { cupCardFileName, drawCupCard } from './cup-card.js?v=cup1';
 import { matchTag, personName, stillIn } from './cup-text.js?v=cup1';
 import { renderCup, renderCupClock } from './cup-view.js?v=cup1';
 import { cardFileName, drawResultCard } from './result-card.js?v=cup1';
@@ -181,10 +182,12 @@ const net = new NetworkClient((msg) => {
     appState.roomPlayers = msg.players;
     appState.arena = { ...msg.arena, endsAt: performance.now() + 1000 * (msg.arena?.secondsLeft || 0) };
     const endsAt = ({ secondsLeft: left }) => performance.now() + 1000 * left;
+    const cupEnded = appState.cup && !msg.cup;
     appState.cup = msg.cup && {
       ...msg.cup, endsAt: endsAt(msg.cup), paused: msg.cup.paused?.map((p) => ({ ...p, endsAt: endsAt(p) })),
     };
     if (!appState.cup && appState.cupSeat) forgetCupSeat();
+    if (cupEnded && appState.result?.cup) offerResultCard();
     appState.broken = msg.broken || null;
     appState.ready = Boolean(msg.players[appState.mySlot]?.ready);
     if (msg.players.p1) appState.p1Pick = msg.players.p1.fighterId;
@@ -446,6 +449,16 @@ const cupOnScreen = () => Boolean(appState.cup) && appState.mode === 'spectator'
 
 let drawnCup = null;
 
+// Giữ lại để lưu được cả sau khi phòng đã trở về như thường. TV không có chỗ và không phải máy cảm ứng nên không có nút.
+function keepCupCard(cup) {
+  const person = appState.cupSeat || screens.match.classList.contains('touch-ui');
+  if (cup.step !== 'champion' || cup.championId === null || !person || appState.result?.cup) return;
+  const portrait = new Image();
+  portrait.src = getFighterConfig(cup.entrants.find((e) => e.id === cup.championId).fighterId).assets.portrait;
+  appState.result = { cup, portrait };
+  document.getElementById('card-toast').classList.add('hidden');
+}
+
 function renderCupPause() {
   const { cup } = appState;
   const paused = cup?.step === 'paused' && screens.match.classList.contains('active');
@@ -477,7 +490,10 @@ function renderCupPanel() {
   screens.match.classList.toggle('cup-on', Boolean(cup));
   document.getElementById('cup-panel').classList.toggle('hidden', !cupOnScreen());
   if (!cupOnScreen()) return;
-  if (drawnCup !== cup) renderCup(cup, { myId: appState.cupSeat?.id, roomCode: appState.roomCode });
+  if (drawnCup !== cup) {
+    keepCupCard(cup);
+    renderCup(cup, { myId: appState.cupSeat?.id, roomCode: appState.roomCode, canSave: Boolean(appState.result?.cup) });
+  }
   drawnCup = cup;
   renderCupClock(cup, appState.roomPlayers, secondsLeft());
 }
@@ -696,6 +712,7 @@ function syncMatchUI(state) {
 
 // Đối thủ thoát hoặc về phòng chờ thì màn kết quả biến mất, nên vẫn mời lưu ảnh.
 function offerResultCard() {
+  document.getElementById('card-toast-text').textContent = appState.result?.cup ? 'Ảnh nhà vô địch' : 'Ảnh kết quả trận vừa rồi';
   document.getElementById('card-toast').classList.toggle('hidden', !appState.result);
 }
 
@@ -733,12 +750,16 @@ async function saveResultCard({ currentTarget: button }) {
     await Promise.all(['700 40px "Chakra Petch"', '700 40px Silkscreen']
       .map((font) => document.fonts.load(font, 'GYMO 0123 Đấu trường ễộ'))).catch(() => {});
     const card = document.createElement('canvas');
-    drawResultCard(card, result);
+    if (result.cup) {
+      // Ảnh tướng hỏng thì vẫn lưu được phần chữ.
+      const portrait = await result.portrait.decode().then(() => result.portrait, () => null);
+      drawCupCard(card, { cup: result.cup, images: { portrait } });
+    } else drawResultCard(card, result);
     const blob = await new Promise((resolve) => card.toBlob(resolve, 'image/png'));
     if (!blob) return;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = cardFileName(result.state);
+    link.download = result.cup ? cupCardFileName(result.cup) : cardFileName(result.state);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   } finally {
@@ -1075,7 +1096,7 @@ document.getElementById('btn-back-lobby').addEventListener('click', () => {
   else { showScreen('select'); renderSelectScreen(); }
 });
 document.getElementById('btn-match-menu').addEventListener('click', askToLeave);
-for (const id of ['btn-save-card', 'btn-disconnect-save', 'btn-toast-save']) {
+for (const id of ['btn-cup-save', 'btn-save-card', 'btn-disconnect-save', 'btn-toast-save']) {
   document.getElementById(id).addEventListener('click', saveResultCard);
 }
 document.getElementById('btn-toast-close').addEventListener('click', forgetResult);
@@ -1094,6 +1115,7 @@ for (const [id, type, question] of [
   ['btn-cup-draw', 'cup_draw', () => someoneAway() && `Đang vắng: ${someoneAway()}. Vẫn bốc thăm?`],
   ['btn-cup-withdraw', 'cup_withdraw', () => 'Bỏ giải thì không vào lại được. Bạn chắc chứ?'],
   ['btn-cup-cancel', 'cup_cancel', () => 'Huỷ cả giải đấu?'],
+  ['btn-cup-end', 'cup_end'],
 ]) {
   document.getElementById(id).addEventListener('click', () => {
     sound.unlock();

@@ -14,7 +14,7 @@ export function cardFileName(state) {
 }
 
 // Chữ dài thì thu nhỏ cỡ chữ cho vừa bề ngang.
-function fitText(ctx, text, x, y, maxWidth, size, font = FONT) {
+export function fitText(ctx, text, x, y, maxWidth, size, font = FONT) {
   let px = size;
   do {
     ctx.font = `700 ${px}px ${font}`;

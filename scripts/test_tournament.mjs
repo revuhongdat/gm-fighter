@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   drawBracket, finalists, isFinished, nextMatch, recordResult, standing, withdraw,
 } from '../server/bracket.js';
-import { matchName, matchTag, personalLine, roundName, stillIn } from '../client/src/cup-text.js';
+import { cupCardFileName } from '../client/src/cup-card.js';
+import { matchName, matchTag, personalLine, roundName, sideNote, sideText, stillIn } from '../client/src/cup-text.js';
 
 const failures = [];
 function test(name, run) {
@@ -268,6 +269,26 @@ test('đăng ký, và còn trong giải hay không', () => {
   play(running.bracket);
   withdraw(running.bracket, c);
   assert.deepEqual([a, b, c, 99, undefined].map((id) => stillIn(running, id)), [true, false, false, false, false]);
+});
+
+test('ô trong sơ đồ và tên tệp ảnh', () => {
+  const three = cupOf(3);
+  const [bye, real] = three.bracket.rounds[0][0].note === 'bye' ? three.bracket.rounds[0] : [...three.bracket.rounds[0]].reverse();
+  const empty = bye.a === null ? 0 : 1;
+  assert.deepEqual([sideText(three, bye, 0, empty), sideNote(three, bye, empty)], ['(thẳng)', '']);
+  assert.equal(sideText(three, real, 0, 0), nameOf(real.a));
+  assert.equal(three.bracket.rounds[1][0].a === null ? sideText(three, three.bracket.rounds[1][0], 1, 0) : '?', '?');
+  play(three.bracket);
+  assert.deepEqual([0, 1].map((i) => sideNote(three, real, i)).sort(), real.score.map(String).sort());
+  const four = cupOf(4);
+  const [first, second] = four.bracket.rounds[0];
+  withdraw(four.bracket, first.a);
+  recordResult(four.bracket, { round: 0, index: 1 }, { winner: second.a, note: 'absent' });
+  assert.deepEqual([0, 1].map((i) => sideNote(four, first, i)), ['bỏ giải', '']);
+  assert.deepEqual([0, 1].map((i) => sideNote(four, second, i)), ['', 'vắng']);
+  const eight = cupOf(8);
+  eight.championId = 1;
+  assert.equal(cupCardFileName(eight), 'gymo-giai-dau-dat-8-nguoi.png');
 });
 
 if (failures.length) {

@@ -51,3 +51,19 @@ export function personalLine(cup, id) {
   if (feeder.a !== null && feeder.b !== null) return `Bạn chờ người thắng cặp ${pairName(cup, feeder)}`;
   return 'Bạn chờ đối thủ';
 }
+
+// Chữ trong một ô của sơ đồ: tên ở bên trái, tỉ số hoặc lý do ở bên phải. i là 0 (trên) hoặc 1 (dưới).
+export function sideText(cup, match, round, i) {
+  const id = i ? match.b : match.a;
+  if (id !== null) return personName(cup, id);
+  if (round === 0) return '(thẳng)';
+  return match.done ? '—' : '?';
+}
+
+export function sideNote(cup, match, i) {
+  const id = i ? match.b : match.a;
+  if (match.score) return String(match.score[i]);
+  if (id === null || !match.done || match.winner === id) return '';
+  if (cup.bracket.out[id]) return 'bỏ giải';
+  return match.note === 'absent' ? 'vắng' : '';
+}
