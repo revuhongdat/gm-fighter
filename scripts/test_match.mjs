@@ -1,5 +1,6 @@
 // Phần quanh trận đấu: thoại theo cặp, danh hiệu, sàn đấu.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createStats, pickAwards, recordEvents } from '../shared/awards.js';
 import { MatchPhase, emptyInput } from '../shared/constants.js';
 import { FightingEngine, computeAIInput } from '../shared/engine.js';
@@ -248,6 +249,18 @@ test('ngẫu nhiên không lặp sàn vừa đấu', () => {
 
 test('chọn đích danh thì được lặp lại', () => {
   assert.equal(pickStage('b', 'b', Math.random, FOUR), 'b');
+});
+
+test('bốn sàn, ảnh JPG 1280×720 không quá 300 KB', () => {
+  assert.deepEqual(STAGES.map((s) => s.id), ['gymo', 'meeting', 'pantry', 'elevator']);
+  for (const { id, image } of STAGES) {
+    const file = readFileSync(new URL(`../client${image}`, import.meta.url));
+    assert.ok(file.length <= 300 * 1024, `${id} nặng ${file.length} byte`);
+    // Kích thước nằm sau dấu FF C0 (JPG thường) hoặc FF C2 (tải dần): 2 byte cao, 2 byte rộng.
+    let at = 2;
+    while (![0xc0, 0xc2].includes(file[at + 1])) at += 2 + file.readUInt16BE(at + 2);
+    assert.deepEqual([file.readUInt16BE(at + 7), file.readUInt16BE(at + 5)], [1280, 720], id);
+  }
 });
 
 test('chỉ có một sàn', () => {

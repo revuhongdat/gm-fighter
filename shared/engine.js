@@ -21,9 +21,9 @@ import {
   MatchPhase,
   emptyInput,
   isCpuLevel,
-} from './constants.js?v=rage1';
-import { createStats, pickAwards, recordEvents } from './awards.js?v=rage1';
-import { getFighterConfig } from './fighters.js?v=rage1';
+} from './constants.js?v=stages1';
+import { createStats, pickAwards, recordEvents } from './awards.js?v=stages1';
+import { getFighterConfig } from './fighters.js?v=stages1';
 
 const INPUT_BUFFER_TICKS = 6;
 const MOTION_WINDOW_TICKS = 22; // Cửa sổ nhận tổ hợp phím ↓→ hoặc ←→ (~0.37s)

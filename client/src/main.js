@@ -1,14 +1,14 @@
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=rage1';
-import { blendFrames, NetworkFrames } from './motion.js?v=rage1';
-import { pickDialogue } from '/shared/dialogue.js?v=rage1';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=rage1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=rage1';
-import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=rage1';
-import { SoundEngine } from './audio.js?v=rage1';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=stages1';
+import { blendFrames, NetworkFrames } from './motion.js?v=stages1';
+import { pickDialogue } from '/shared/dialogue.js?v=stages1';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=stages1';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=stages1';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=stages1';
+import { SoundEngine } from './audio.js?v=stages1';
 import { NetworkClient } from './network.js?v=rooms1';
-import { GameRenderer } from './renderer.js?v=rage1';
-import { cardFileName, drawResultCard } from './result-card.js?v=rage1';
-import { TouchControls, touchLayout } from './touch.js?v=rage1';
+import { GameRenderer } from './renderer.js?v=stages1';
+import { cardFileName, drawResultCard } from './result-card.js?v=stages1';
+import { TouchControls, touchLayout } from './touch.js?v=stages1';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -434,7 +434,7 @@ function renderSlotCard(slot, fighterId) {
     moves.innerHTML = `
       <div class="move-item"><strong>Đấm / Đá</strong><span>Chạm liên tiếp để nối đòn</span></div>
       <div class="move-item"><strong>↓ + Đấm / Đá</strong><span>Đấm thấp hoặc quét chân</span></div>
-      <div class="move-item"><strong>Nộ</strong><span>Tăng khi trúng đòn hoặc đánh trúng</span></div>
+      <div class="move-item"><strong>Nộ tăng khi trúng đòn hoặc đánh trúng</strong></div>
       <div class="move-item"><strong>[1] ${f.moves.special1.name}</strong>${skillDetails(f.moves.special1)}</div>
       <div class="move-item"><strong>[2] ${f.moves.special2.name}</strong>${skillDetails(f.moves.special2)}</div>
     `;

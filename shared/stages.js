@@ -1,6 +1,9 @@
 // Sàn chỉ là hình nền 1280×720, không đổi luật. Thêm sàn: bỏ ảnh vào client/assets rồi thêm một dòng.
 export const STAGES = [
   { id: 'gymo', name: 'Phòng gym', image: '/assets/stage_gymo.jpg' },
+  { id: 'meeting', name: 'Phòng họp', image: '/assets/stage_meeting.jpg' },
+  { id: 'pantry', name: 'Pantry', image: '/assets/stage_pantry.jpg' },
+  { id: 'elevator', name: 'Sảnh thang máy', image: '/assets/stage_elevator.jpg' },
 ];
 export const RANDOM_STAGE = 'random';
 
