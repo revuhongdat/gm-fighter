@@ -1,5 +1,5 @@
-import { getFighterConfig } from '../../shared/fighters.js?v=cup1';
-import { matchName, personName, personalLine, roundName, sideNote, sideText } from './cup-text.js?v=cup1';
+import { getFighterConfig } from '../../shared/fighters.js?v=cup2';
+import { matchName, personName, personalLine, roundName, sideNote, sideText } from './cup-text.js?v=cup2';
 
 const MIN_ENTRANTS = 3;
 const MAX_ENTRANTS = 8;
@@ -101,7 +101,7 @@ export function renderCupClock(cup, players, seconds) {
     side.append(el('b', '', player?.name ?? ''), el('small', '', status));
     pair.append(side);
   });
-  line.replaceChildren(el('span', 'cup-count', `${matchName(size, round, index)} · ${seconds}`), pair);
+  line.replaceChildren(el('span', 'cup-count', `${matchName(size, round, index)} · ${cup.frozen ? 'TẠM DỪNG' : seconds}`), pair);
 }
 
 export function renderCup(cup, { myId, roomCode, canSave }) {

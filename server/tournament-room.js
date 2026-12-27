@@ -283,7 +283,12 @@ export function createCups({
   // Kết nối mới nhận lại chỗ bằng mã. Kết nối cũ còn sống thì thành khán giả.
   function rejoin(room, ws, key) {
     const person = room?.cup && [...room.cup.people.values()].find((p) => p.key === key);
-    if (!person) { sendJson(ws, { type: 'cup_lost' }); return; }
+    if (!person) {
+      // Về sau khi giải đã xong thì vẫn được nhận kết quả để lưu ảnh.
+      const last = room?.lastCup;
+      sendJson(ws, { type: 'cup_lost', cup: last?.keys.has(key) ? last.cup : null });
+      return;
+    }
     const slot = ['p1', 'p2'].find((s) => room.players[s]?.entrantId === person.id);
     if (person.ws) {
       seatViewer(room, person.ws, person);
@@ -338,6 +343,7 @@ export function createCups({
 
   function finish(room) {
     const { cup } = room;
+    room.lastCup = { cup: view(room), keys: new Set([...cup.people.values()].map((p) => p.key)) };
     const present = standing(cup.bracket).map((id) => cup.people.get(id)).filter((p) => !isAway(p));
     close(room, present[0], present[1]);
   }
@@ -438,6 +444,7 @@ export function createCups({
     const { champion, runnerUp } = cup.bracket ? finalists(cup.bracket) : { champion: null, runnerUp: null };
     return {
       step: cup.step,
+      frozen: cup.frozen, // Không còn ai để đánh, mọi đồng hồ đang dừng
       secondsLeft: cup.endsAt === null ? 0 : Math.max(0, (cup.endsAt - performance.now()) / 1000),
       organizerId: cup.organizer,
       entrants: joinedPeople(cup).map((p) => ({ id: p.id, name: p.name, fighterId: p.fighterId, away: isAway(p) })),

@@ -5,7 +5,7 @@ import {
 } from '../server/bracket.js';
 import { NetworkClient } from '../client/src/network.js';
 import { cupCardFileName } from '../client/src/cup-card.js';
-import { matchName, matchTag, personalLine, roundName, sideNote, sideText, stillIn } from '../client/src/cup-text.js';
+import { matchName, matchTag, pauseLines, personalLine, resultLine, roundName, sideNote, sideText, stillIn } from '../client/src/cup-text.js';
 
 const failures = [];
 function test(name, run) {
@@ -296,6 +296,20 @@ test('nhà vô địch thoát thì không bị báo là bỏ giải', () => {
   const cup = cupOf(4);
   play(cup.bracket); play(cup.bracket); play(cup.bracket); cup.sync();
   assert.equal(stillIn(cup, cup.championId), false);
+});
+
+test('dòng đếm giờ khi xem kết quả và khi dừng', () => {
+  const cup = cupOf(4, 'result');
+  play(cup.bracket);
+  assert.equal(resultLine(cup, 8), 'Trận kế tiếp sau 8');
+  play(cup.bracket); play(cup.bracket);
+  assert.equal(resultLine(cup, 8), 'Lễ trao giải sau 8');
+  const frozen = 'Mọi người đang vắng, giải tạm dừng';
+  assert.equal(resultLine({ ...cupOf(4, 'result'), frozen: true }, 0), frozen);
+  const paused = { ...cupOf(4, 'paused'), paused: [{ id: 1, left: 24 }, { id: 2, left: 9 }] };
+  assert.deepEqual(pauseLines(paused, 0, (p) => p.left), ['Đạt mất kết nối · chờ 24', 'Hà mất kết nối · chờ 9']);
+  assert.deepEqual(pauseLines({ ...paused, paused: [] }, 3), ['Tiếp tục sau 3']);
+  assert.deepEqual(pauseLines({ ...paused, frozen: true }, 0), [frozen]);
 });
 
 console.log('Kết nối của trình duyệt');

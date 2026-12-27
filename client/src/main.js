@@ -1,17 +1,17 @@
-import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=cup1';
-import { blendFrames, NetworkFrames } from './motion.js?v=cup1';
-import { pickDialogue } from '/shared/dialogue.js?v=cup1';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=cup1';
-import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=cup1';
-import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=cup1';
-import { SoundEngine } from './audio.js?v=cup1';
-import { NetworkClient } from './network.js?v=cup1';
-import { GameRenderer } from './renderer.js?v=cup1';
-import { cupCardFileName, drawCupCard } from './cup-card.js?v=cup1';
-import { matchTag, personName, stillIn } from './cup-text.js?v=cup1';
-import { renderCup, renderCupClock } from './cup-view.js?v=cup1';
-import { cardFileName, drawResultCard } from './result-card.js?v=cup1';
-import { TouchControls, touchLayout } from './touch.js?v=cup1';
+import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=cup2';
+import { blendFrames, NetworkFrames } from './motion.js?v=cup2';
+import { pickDialogue } from '/shared/dialogue.js?v=cup2';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=cup2';
+import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=cup2';
+import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=cup2';
+import { SoundEngine } from './audio.js?v=cup2';
+import { NetworkClient } from './network.js?v=cup2';
+import { GameRenderer } from './renderer.js?v=cup2';
+import { cupCardFileName, drawCupCard } from './cup-card.js?v=cup2';
+import { matchTag, pauseLines, resultLine, stillIn } from './cup-text.js?v=cup2';
+import { renderCup, renderCupClock } from './cup-view.js?v=cup2';
+import { cardFileName, drawResultCard } from './result-card.js?v=cup2';
+import { TouchControls, touchLayout } from './touch.js?v=cup2';
 
 const sound = new SoundEngine();
 const canvas = document.getElementById('game-canvas');
@@ -145,8 +145,12 @@ const net = new NetworkClient((msg) => {
   if (returning && ['error', 'cup_lost', 'joined'].includes(msg.type)) stopReturning();
   if (msg.type === 'cup_lost' || (msg.type === 'error' && appState.cup)) {
     appState.cupSeat ??= loadCupSeat();
+    if (msg.cup) keepCupCard(msg.cup);
+    const { result } = appState;
     forgetCupSeat();
     leaveToTitle();
+    appState.result = result; // Mất phòng nhưng ảnh vẫn lưu được
+    offerResultCard();
     showError('title-error', 'Giải đấu này đã kết thúc hoặc không còn phòng.');
     return;
   }
@@ -417,7 +421,8 @@ function renderArena() {
 
   setLine('match-broken', broken ? `${broken.by} chặn chuỗi ${broken.count} trận của ${broken.from}` : '');
   const cupStep = appState.cup?.step;
-  setLine('match-next', step === 'result' || cupStep === 'result' ? `Trận kế tiếp sau ${secondsLeft()}` : '');
+  setLine('match-next', cupStep === 'result' ? resultLine(appState.cup, secondsLeft())
+    : step === 'result' ? `Trận kế tiếp sau ${secondsLeft()}` : '');
   if ((step === 'break' || cupStep === 'call') && !watching) renderBreakHint();
 
   const missed = watching && appState.missedTurn;
@@ -478,9 +483,8 @@ function renderCupPause() {
   }
   // Đếm ngược thì cho đặt ngón tay sẵn, máy chủ chưa nhận phím.
   touch.root.inert = cup.paused.length > 0;
-  const lines = cup.paused.map(({ id, endsAt }) =>
-    `${personName(cup, id)} mất kết nối · chờ ${secondsUntil(endsAt)}`);
-  panel.replaceChildren(...(lines.length ? lines : [`Tiếp tục sau ${secondsLeft()}`]).map((text) => {
+  const lines = pauseLines(cup, secondsLeft(), ({ endsAt }) => secondsUntil(endsAt));
+  panel.replaceChildren(...lines.map((text) => {
     const line = document.createElement('div');
     line.textContent = text;
     return line;
@@ -758,9 +762,10 @@ async function saveResultCard({ currentTarget: button }) {
   if (!result || button.disabled) return;
   button.disabled = true;
   try {
-    // Trình duyệt chỉ tải bộ chữ tiếng Việt khi cần, nên phải gọi trước khi vẽ. Mất mạng thì dùng phông có sẵn.
-    await Promise.all(['700 40px "Chakra Petch"', '700 40px Silkscreen']
+    // Trình duyệt chỉ tải bộ chữ tiếng Việt khi cần, nên phải gọi trước khi vẽ. Mất mạng hoặc quá chậm thì dùng phông có sẵn.
+    const fonts = Promise.all(['700 40px "Chakra Petch"', '700 40px Silkscreen']
       .map((font) => document.fonts.load(font, 'GYMO 0123 Đấu trường ễộ'))).catch(() => {});
+    await Promise.race([fonts, new Promise((resolve) => { setTimeout(resolve, 3000); })]);
     const card = document.createElement('canvas');
     if (result.cup) {
       // Ảnh tướng hỏng thì vẫn lưu được phần chữ.

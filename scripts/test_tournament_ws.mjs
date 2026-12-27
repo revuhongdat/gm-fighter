@@ -634,8 +634,10 @@ const cases = {
     for (const c of people) c.ws.close();
     await wait(CALL * 800);
     assert.equal(results(tv.cup).length, 0);
+    assert.equal(tv.cup.frozen, true, 'TV phải biết đồng hồ đang dừng');
     await rejoin(people[2]);
     assert.ok(tv.cup.step === 'call' && tv.cup.secondsLeft > CALL * 0.9, 'Đếm lại từ đầu');
+    assert.equal(tv.cup.frozen, false);
     await tv.until('rồi mới tính', (c) => results(c.cup).length > 0);
     return [...people, tv];
   },
@@ -677,6 +679,27 @@ const cases = {
     await wait(AWAY * 1000);
     assert.deepEqual([people[0].room.inMatch, people[0].slot], [false, 'p1']);
     return people;
+  },
+
+  async 'về sau khi giải đã xong thì vẫn nhận kết quả'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [late, other, winner] = people;
+    late.send({ type: 'cup_withdraw' });
+    await winner.until('đã bỏ', (c) => c.cup.bracket.out[late.me.id]);
+    late.ws.close();
+    other.send({ type: 'cup_withdraw' });
+    await winner.until('vô địch', step('champion'));
+    await winner.until('giải xong', (c) => c.room.cup === null);
+    const ask = async (key) => {
+      const c = await new Client('Về muộn').open();
+      c.send({ type: 'cup_rejoin', code: winner.code, key });
+      await c.until('trả lời', (x) => x.last('cup_lost'));
+      return c;
+    };
+    const [back, stranger] = await Promise.all([ask(late.me.key), ask('sai')]);
+    assert.deepEqual([back.last('cup_lost').cup.step, back.last('cup_lost').cup.championId], ['champion', winner.me.id]);
+    assert.equal(stranger.last('cup_lost').cup, null, 'Mã sai thì không cho biết gì');
+    return [...people, back, stranger];
   },
 
   async 'phòng thường không đổi'() {

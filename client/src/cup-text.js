@@ -67,3 +67,16 @@ export function sideNote(cup, match, i) {
   if (cup.bracket.out[id]) return 'bỏ giải';
   return match.note === 'absent' ? 'vắng' : '';
 }
+
+const FROZEN = 'Mọi người đang vắng, giải tạm dừng';
+
+export function resultLine(cup, seconds) {
+  if (cup.frozen) return FROZEN;
+  return `${cup.bracket.rounds.at(-1)[0].done ? 'Lễ trao giải' : 'Trận kế tiếp'} sau ${seconds}`;
+}
+
+export function pauseLines(cup, seconds, awaySeconds) {
+  if (cup.frozen) return [FROZEN];
+  if (!cup.paused.length) return [`Tiếp tục sau ${seconds}`];
+  return cup.paused.map((p) => `${personName(cup, p.id)} mất kết nối · chờ ${awaySeconds(p)}`);
+}
