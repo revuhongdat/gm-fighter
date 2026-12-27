@@ -155,6 +155,15 @@ async function startFight(people) {
   return pair;
 }
 
+const hide = (client, hidden) => client.send({ type: 'presence', hidden });
+// Mở kết nối mới rồi nhận lại chỗ, như điện thoại vừa có mạng.
+async function rejoin(client, options) {
+  client.reset();
+  await client.open(options);
+  client.send({ type: 'cup_rejoin', code: client.me.code, key: client.me.key });
+  return client.until('vào lại giải', (c) => c.cup);
+}
+
 const cases = {
   async 'giải 5 người chạy tới vô địch'() {
     const people = await signUp(['A', 'B', 'C', 'D', 'E']);
@@ -379,6 +388,294 @@ const cases = {
         assert.ok(!seen.includes(me.key), `Mã của ${me.name} lọt sang ${other.name}`);
       }
     }
+    return people;
+  },
+
+  async 'rớt giữa trận, về kịp thì đánh tiếp'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [p1, p2] = await startFight(people);
+    await p1.until('đã trúng đòn', (c) => c.state.fighters.p2.hp < 360);
+    p2.ws.close();
+    await p1.until('dừng', step('paused'));
+    assert.deepEqual(p1.cup.paused.map((x) => x.id), [p2.me.id]);
+    assert.ok(p1.cup.paused[0].secondsLeft <= AWAY && p1.cup.paused[0].secondsLeft > 0);
+    assert.equal(entrant(p1, p2.me.id).away, true);
+    const before = p1.state;
+    await wait(400);
+    assert.equal(p1.state, before, 'Đang dừng thì không có khung hình mới');
+    await rejoin(p2);
+    assert.equal(p2.slot, 'p2');
+    assert.equal(p2.count('match_started'), 1);
+    assert.deepEqual([p2.state.fighters.p2.hp, p2.state.round, p2.state.roundTimer],
+      [before.fighters.p2.hp, before.round, before.roundTimer]);
+    await p1.until('đếm lại', (c) => step('paused')(c) && c.cup.paused.length === 0);
+    await p1.until('đánh tiếp', step('fight'));
+    await p1.until('có khung hình mới', (c) => c.state !== before);
+    await p1.until('hết trận', step('result'), 40);
+    return people;
+  },
+
+  async 'rớt giữa trận quá giờ thì thua'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const [p1, p2] = await startFight(people);
+    p1.ws.close();
+    await p2.until('gọi trận sau', (c) => step('call')(c) && c.cup.current.index === 1);
+    const match = p2.cup.bracket.rounds[0][0];
+    assert.deepEqual([match.winner, match.note, match.score], [p2.me.id, 'absent', [0, 0]]);
+    await rejoin(p1);
+    assert.equal(p1.role, 'spectator', 'Thua rồi thì về làm khán giả');
+    return people;
+  },
+
+  async 'rớt hai lần, cộng dồn quá giờ'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const [p1, p2] = await startFight(people);
+    p1.attacks = false;
+    hide(p2, true);
+    await wait(AWAY * 600);
+    hide(p2, false);
+    await p1.until('đánh tiếp', step('fight'));
+    hide(p2, true);
+    const began = performance.now();
+    await p1.until('xử thua', (c) => c.cup.bracket.rounds[0][0].done);
+    const took = (performance.now() - began) / 1000;
+    assert.ok(took > AWAY * 0.2 && took < AWAY * 0.7, `Lần hai chỉ còn ${took} giây`);
+    assert.equal(p1.cup.bracket.rounds[0][0].winner, p1.me.id);
+    return people;
+  },
+
+  async 'bật tắt màn hình liên tục'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const [p1, p2] = await startFight(people);
+    p1.attacks = false;
+    let pauses = 0;
+    for (; pauses < 12 && !p1.cup.bracket.rounds[0][0].done; pauses += 1) {
+      hide(p2, true);
+      await wait(20);
+      hide(p2, false);
+      await p1.until('đánh tiếp hoặc xử thua', (c) => c.cup.bracket.rounds[0][0].done || step('fight')(c));
+    }
+    assert.equal(pauses, 7, 'Mỗi lần tính ít nhất một phần sáu');
+    assert.equal(p1.cup.bracket.rounds[0][0].note, 'absent');
+    return people;
+  },
+
+  async 'cả hai vắng, một người về kịp thì thắng'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const [p1, p2] = await startFight(people);
+    const watcher = people.find((c) => !c.slot);
+    hide(p1, true);
+    await wait(AWAY * 500);
+    hide(p2, true);
+    await wait(AWAY * 800);
+    assert.equal(watcher.cup.step, 'paused', 'P1 hết giờ nhưng P2 cũng vắng nên chưa ai thắng');
+    hide(p2, false);
+    await watcher.until('xử', (c) => c.cup.bracket.rounds[0][0].done, 1);
+    assert.equal(watcher.cup.bracket.rounds[0][0].winner, p2.me.id);
+    return people;
+  },
+
+  async 'cả hai vắng quá giờ thì cùng bị loại'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const [p1, p2] = await startFight(people);
+    const watcher = people.find((c) => !c.slot);
+    hide(p1, true);
+    hide(p2, true);
+    await watcher.until('trận sau', (c) => c.cup.current?.index === 1);
+    const match = watcher.cup.bracket.rounds[0][0];
+    assert.deepEqual([match.winner, match.note], [null, 'absent']);
+    return people;
+  },
+
+  async 'phím đang giữ được xoá khi dừng'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [p1, p2] = await startFight(people);
+    p1.attacks = false;
+    p1.send({ type: 'input', input: {} });
+    p2.send({ type: 'input', input: { left: true } });
+    const start = p2.state.fighters.p2.x;
+    await p2.until('đang đi', (c) => c.state.fighters.p2.x < start - 10);
+    hide(p1, true);
+    await p2.until('dừng', step('paused'));
+    hide(p1, false);
+    await p2.until('đánh tiếp', step('fight'));
+    await wait(150);
+    const { x } = p2.state.fighters.p2;
+    await wait(200);
+    assert.equal(p2.state.fighters.p2.x, x, 'Không được tự đi');
+    p2.send({ type: 'input', input: { left: true } });
+    await p2.until('đi tiếp', (c) => c.state.fighters.p2.x < x, 1);
+    return people;
+  },
+
+  async 'máy im lặng thì bị ngắt'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const [p1, p2] = await startFight(people);
+    p2.ws.close();
+    await p1.until('dừng', step('paused'));
+    await rejoin(p2, { autoPong: false });
+    await p1.until('đánh tiếp', step('fight'));
+    await p1.until('máy chủ tự thấy vắng', step('paused'), 3);
+    assert.equal(p2.ws.readyState === WebSocket.OPEN, false);
+    return people;
+  },
+
+  async 'kết nối cũ còn sống thì nhường chỗ'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [p1, p2] = await startFight(people);
+    const again = await new Client('Máy khác').open();
+    again.me = p2.me;
+    again.send({ type: 'cup_rejoin', code: p2.code, key: p2.me.key });
+    await again.until('nhận chỗ', (c) => c.slot === 'p2' && c.cup);
+    await p2.until('nhường chỗ', (c) => c.role === 'spectator' && c.last('cup_moved'));
+    assert.equal(p1.cup.entrants.length, 3);
+    p2.ws.close();
+    await wait(200);
+    assert.equal(p1.cup.step, 'fight', 'Máy cũ đi thì trận không dừng');
+    return [...people, again];
+  },
+
+  async 'mã sai hoặc phòng không có'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const stranger = await new Client('Lạ').open();
+    for (const [code, key] of [[people[0].code, 'sai'], ['ZZZZ', people[0].me.key], [people[0].code, undefined], [undefined, undefined]]) {
+      stranger.msgs = [];
+      stranger.send({ type: 'cup_rejoin', code, key });
+      await stranger.until('bị từ chối', (c) => c.last('cup_lost'), 1);
+    }
+    assert.equal(stranger.room, null);
+    const running = async (code) => (await (await fetch(`${base}/api/cups/${code}`)).json()).running;
+    assert.deepEqual([await running(people[0].code), await running('ZZZZ')], [true, false]);
+    return [...people, stranger];
+  },
+
+  async 'người tổ chức biến mất'() {
+    const people = await signUp(['A', 'B', 'C', 'D']);
+    const [host, second, third] = people;
+    host.ws.close();
+    hide(second, true);
+    await third.until('đổi người tổ chức', (c) => c.cup.organizerId === third.me.id);
+    third.send({ type: 'cup_draw' });
+    await third.until('bốc được', step('call'));
+    return people;
+  },
+
+  async 'vắng lúc đăng ký'() {
+    const people = await signUp(['A', 'B', 'C', 'D']);
+    const [host, b, c] = people;
+    b.ws.close();
+    hide(c, true);
+    await host.until('mờ đi', (x) => entrant(x, b.me.id).away && entrant(x, c.me.id).away);
+    host.send({ type: 'cup_remove', id: people[3].me.id }); // Đang có mặt thì không xoá được
+    host.send({ type: 'cup_remove', id: b.me.id });
+    await host.until('xoá người vắng', joined(3));
+    assert.deepEqual(host.cup.entrants.map((e) => e.name), ['A', 'C', 'D']);
+    host.send({ type: 'cup_draw' });
+    await host.until('người vắng vẫn được bốc', step('call'));
+    assert.equal(host.cup.bracket.rounds[0].flatMap((m) => [m.a, m.b]).filter(Boolean).length, 3);
+    return people;
+  },
+
+  async 'sẵn sàng rồi mới vắng'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    await people[0].until('gọi', step('call'));
+    const [p1, p2] = called(people);
+    const watcher = people.find((c) => !c.slot);
+    readyUp(p1);
+    hide(p1, true);
+    await watcher.until('thấy P1 vắng', (c) => entrant(c, p1.me.id).away);
+    readyUp(p2);
+    await wait(300);
+    assert.equal(watcher.cup.step, 'call', 'Chưa đánh khi một người đang vắng');
+    hide(p1, false);
+    await watcher.until('về thì đánh', step('fight'), 1);
+    hide(p2, true);
+    await watcher.until('trận sau', (c) => step('call')(c) && c.cup.current.index === 1);
+    const [q1, q2] = called(people);
+    readyUp(q1);
+    hide(q1, true);
+    await watcher.until('thấy vắng', (c) => entrant(c, q1.me.id).away);
+    readyUp(q2);
+    await watcher.until('hết giờ', (c) => c.cup.bracket.rounds[0][1].done);
+    assert.equal(watcher.cup.bracket.rounds[0][1].winner, q2.me.id);
+    return people;
+  },
+
+  async 'vô địch rớt mạng ngay sau chung kết vẫn được vinh danh'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [winner, other] = await startFight(people);
+    const last = people.find((c) => c !== winner && c !== other);
+    last.send({ type: 'cup_withdraw' }); // Trận này thành trận cuối
+    await other.until('kết quả', step('result'), 40);
+    winner.ws.close();
+    await other.until('vô địch', step('champion'));
+    assert.deepEqual([other.cup.championId, other.cup.bracket.rounds[1][0].winner], [winner.me.id, winner.me.id]);
+    return people;
+  },
+
+  async 'người xem ra vào không làm đếm lại từ đầu'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [p1, p2] = await startFight(people);
+    const watcher = people.find((c) => !c.slot);
+    hide(p2, true);
+    await p1.until('dừng', step('paused'));
+    hide(p2, false);
+    let hidden = false;
+    const spam = setInterval(() => hide(watcher, (hidden = !hidden)), 60);
+    try { await p1.until('đánh tiếp đúng giờ', step('fight'), 0.8); } finally { clearInterval(spam); }
+    return people;
+  },
+
+  async 'mọi người chơi rớt, TV còn nối'() {
+    const people = await startCup(['A', 'B', 'C', 'D']);
+    const tv = await new Client('TV').open();
+    tv.send({ type: 'join_room', role: 'spectator', code: people[0].code });
+    await tv.until('gọi', step('call'));
+    for (const c of people) c.ws.close();
+    await wait(CALL * 800);
+    assert.equal(results(tv.cup).length, 0);
+    await rejoin(people[2]);
+    assert.ok(tv.cup.step === 'call' && tv.cup.secondsLeft > CALL * 0.9, 'Đếm lại từ đầu');
+    await tv.until('rồi mới tính', (c) => results(c.cup).length > 0);
+    return [...people, tv];
+  },
+
+  async 'cả phòng rớt giữa trận, về đủ thì đánh tiếp'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [p1, p2] = await startFight(people);
+    for (const c of people) c.ws.close();
+    await wait(EMPTY * 600);
+    await Promise.all(people.map((c) => rejoin(c)));
+    await p1.until('đánh tiếp', step('fight'));
+    assert.deepEqual([p1.slot, p2.slot], ['p1', 'p2']);
+    return people;
+  },
+
+  async 'cả phòng rớt hẳn thì xoá phòng, chỉ còn TV thì huỷ giải'() {
+    const [people, watched] = await Promise.all([startCup(['A', 'B', 'C']), startCup(['A', 'B', 'C'])]);
+    const tv = await new Client('TV').open();
+    tv.send({ type: 'join_room', role: 'spectator', code: watched[0].code });
+    await tv.until('thấy giải', (c) => c.cup);
+    for (const c of [...people, ...watched]) c.ws.close();
+    await tv.until('huỷ giải', (c) => c.room.cup === null);
+    await wait(200);
+    const res = await (await fetch(`${base}/api/cups/${people[0].code}`)).json();
+    assert.equal(res.running, false);
+    const late = await new Client('Muộn').open();
+    late.send({ type: 'join_room', role: 'player', code: people[0].code, name: 'Muộn' });
+    await late.until('phòng không còn', (c) => c.last('error'));
+    return [tv, late];
+  },
+
+  async 'huỷ giải lúc đang dừng'() {
+    const people = await startCup(['A', 'B', 'C']);
+    const [, p2] = await startFight(people);
+    hide(p2, true);
+    await people[0].until('dừng', step('paused'));
+    people[0].send({ type: 'cup_cancel' });
+    await people[0].until('phòng thường', (c) => c.room.cup === null);
+    await wait(AWAY * 1000);
+    assert.deepEqual([people[0].room.inMatch, people[0].slot], [false, 'p1']);
     return people;
   },
 

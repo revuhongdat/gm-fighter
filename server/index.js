@@ -10,7 +10,7 @@ import { pickDialogue } from '../shared/dialogue.js';
 import { FIGHTERS, FIGHTER_LIST, getFighterConfig } from '../shared/fighters.js';
 import { RANDOM_STAGE, isStageChoice, pickStage } from '../shared/stages.js';
 import { BREAK_SECONDS, RESULT_SECONDS, applyResult, breakOutcome, rotateSeats } from './arena.js';
-import { createCups } from './tournament-room.js';
+import { HEARTBEAT_MS, createCups } from './tournament-room.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,6 +61,10 @@ app.get('/api/rooms', (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ codes: available.map(room => room.code), rooms: available });
 });
 
+app.get('/api/cups/:code', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ running: Boolean(rooms.get(req.params.code)?.cup) });
+});
+
 app.get('/api/server-info', (_req, res) => {
   // Khi triển khai sau reverse proxy, khách dùng chính địa chỉ đã mở để mời người khác.
   res.json(production ? { lanUrls: [] } : { port: PORT, lanUrls: getLanUrls(), activeRooms: rooms.size });
@@ -71,8 +75,10 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
 const rooms = new Map();
 const cups = createCups({
-  sendJson, publishLobby, assignSeat, seatViewer, startRoomMatch, stopRoomLoop, clearArena, deleteRoom,
+  sendJson, publishLobby, assignSeat, seatViewer, startRoomMatch, stopRoomLoop, runRoomLoop,
+  sendCurrentMatch, clearArena, deleteRoom,
 });
+setInterval(() => cups.beat(rooms.values()), HEARTBEAT_MS).unref();
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -399,6 +405,7 @@ wss.on('connection', (ws) => {
   ws._gymoMeta = null;
   // Cô lập kết nối bị lỗi để những phòng còn lại tiếp tục chơi.
   ws.on('error', () => ws.terminate());
+  ws.on('pong', () => { ws._missedPings = 0; });
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
@@ -455,6 +462,7 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'leave_room') { detachClient(ws); return; }
     const meta = ws._gymoMeta;
+    if (msg.type === 'cup_rejoin' && !meta) { cups.rejoin(rooms.get(msg.code), ws, msg.key); return; }
     if (!meta) return;
     const room = rooms.get(meta.code);
     if (!room) return;
