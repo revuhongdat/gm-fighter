@@ -1,4 +1,4 @@
-import { FighterState } from '/shared/constants.js?v=cup2';
+import { FighterState } from '/shared/constants.js?v=art2';
 
 /**
  * Bảng màu & kiểu dáng trang phục chuẩn của cả 12 nhân vật.
@@ -8,12 +8,12 @@ import { FighterState } from '/shared/constants.js?v=cup2';
 const FIGHTER_LOOKS = {
   gam:   { skin: '#f1c29b', shirt: '#3a577f', shirt2: '#263b5a', collar: '#6485b0', pants: '#272c3c', shoe: '#2c3d5e', sole: '#f1f5f9', broad: 0, accent: '#f5c542', badge: 'flower' },
   thanh: { skin: '#f0be96', shirt: '#5b3926', shirt2: '#3f2618', collar: '#7d5239', pants: '#2d2c32', shoe: '#45352d', sole: '#f1f5f9', broad: 0, accent: '#ff7849' },
-  dat:   { skin: '#ebb385', shirt: '#b6a072', shirt2: '#84714c', collar: '#d4bf92', pants: '#3a3c48', shoe: '#424856', sole: '#f1f5f9', broad: 2, accent: '#2ef4cc', polo: true },
+  dat:   { skin: '#ebb385', shirt: '#50352d', shirt2: '#291c1a', collar: '#9b6d55', pants: '#292530', shoe: '#211b20', sole: '#756054', broad: 3, accent: '#2ef4cc', coat: true },
   hoang: { skin: '#dea578', shirt: '#2b2f3a', shirt2: '#1a1d26', collar: '#434959', pants: '#282a34', shoe: '#262a32', sole: '#3484f5', broad: 3, accent: '#64a7ff' },
-  trieu: { skin: '#eebc92', shirt: '#2e3a60', shirt2: '#1c2442', collar: '#455482', pants: '#7a7c86', shoe: '#282a32', sole: '#dce0e8', broad: 1, accent: '#ff637e' },
+  trieu: { skin: '#eebc92', shirt: '#806047', shirt2: '#513829', collar: '#c39a70', pants: '#69513e', shoe: '#30221c', sole: '#987356', broad: 2, accent: '#ff637e', coat: true },
   thao:  { skin: '#f2c49e', shirt: '#b08ae0', shirt2: '#764ab0', collar: '#f8fafc', pants: '#383644', shoe: '#ece8f8', sole: '#925ae0', broad: 0, accent: '#c9a0ff' },
   uyen:  { skin: '#f4c6a4', shirt: '#f4a4c0', shirt2: '#d47498', collar: '#ffffff', pants: '#363844', shoe: '#f8fafc', sole: '#f472b6', broad: 0, accent: '#ff9bc9' },
-  tham:  { skin: '#ecba90', shirt: '#76a8ee', shirt2: '#4874b8', collar: '#eef4ff', pants: '#2c345c', shoe: '#ebf2ff', sole: '#5a8ee4', broad: 0, accent: '#88cdff', stripe: true },
+  tham:  { skin: '#ecba90', shirt: '#93abd0', shirt2: '#556d98', collar: '#eef4ff', pants: '#2c345c', shoe: '#ebf2ff', sole: '#5a8ee4', broad: 0, accent: '#88cdff', stripe: true },
   linh:  { skin: '#f2c29a', shirt: '#c4c6d0', shirt2: '#8c8e9a', collar: '#e2e4ec', pants: '#303e70', shoe: '#f0f0f5', sole: '#dc3844', broad: 0, accent: '#ff746e' },
   an:    { skin: '#eebc92', shirt: '#48c630', shirt2: '#2c8c1c', collar: '#92f078', pants: '#3e424e', shoe: '#2a2e36', sole: '#70f052', broad: 1, accent: '#86ed76', hoodie: true },
   trung: { skin: '#e6ae82', shirt: '#2b3b52', shirt2: '#1a2536', collar: '#486082', pants: '#2c303a', shoe: '#232832', sole: '#f5c542', broad: 2, accent: '#ffe277', lanyard: true },
@@ -507,6 +507,22 @@ export class PixelRig {
     c.fillRect(-Math.round(torsoW / 2), -28, 4, 24);
     c.fillStyle = look.collar;
     c.fillRect(-4, -29, 8, 5);
+    if (look.coat) {
+      // Hai ve áo sáng giúp nhận ra áo khoác khi nhân vật thu nhỏ.
+      c.fillStyle = look.collar;
+      c.beginPath();
+      c.moveTo(-torsoW / 2 + 5, -28);
+      c.lineTo(-3, -28);
+      c.lineTo(-1, -11);
+      c.closePath();
+      c.fill();
+      c.beginPath();
+      c.moveTo(torsoW / 2 - 3, -28);
+      c.lineTo(4, -28);
+      c.lineTo(2, -13);
+      c.closePath();
+      c.fill();
+    }
     if (look.stripe) {
       c.fillStyle = '#eef4ff';
       c.fillRect(-4, -25, 2, 20);

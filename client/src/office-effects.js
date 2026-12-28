@@ -1,5 +1,5 @@
-import { FIGHTER_LIST } from '/shared/fighters.js?v=cup2';
-import { STAGE_WIDTH } from '/shared/constants.js?v=cup2';
+import { FIGHTER_LIST } from '/shared/fighters.js?v=art2';
+import { STAGE_WIDTH } from '/shared/constants.js?v=art2';
 
 const TAU = 2 * Math.PI;
 const INK = '#0b1024';

@@ -9,6 +9,7 @@ function buildFighter({
   id, name, role, title, color, prop, pet,
   playstyle, stats, special1, special2, finishHim, quotes,
 }) {
+  const artVersion = ['dat', 'tham', 'trieu'].includes(id) ? '-v2' : '';
   const folder = `/assets/fighters/${id}/`;
   const s1 = {
     inputLabel: '↓→ + J',
@@ -49,10 +50,10 @@ function buildFighter({
     accentColor: color,
     playstyle,
     assets: {
-      portrait: `${folder}portrait.jpg`,
-      headIdle: `${folder}head_idle.png`,
-      headHurt: `${folder}head_hurt.png`,
-      victory: `${folder}victory.png`,
+      portrait: `${folder}portrait${artVersion}.jpg`,
+      headIdle: `${folder}head_idle${artVersion}.png`,
+      headHurt: `${folder}head_hurt${artVersion}.png`,
+      victory: `${folder}victory${artVersion}.png`,
     },
     stats: {
       speed: 375,
@@ -148,7 +149,7 @@ export const FIGHTERS = {
 
   dat: buildFighter({
     id: 'dat', name: 'Đạt', role: 'Developer', title: 'Cao Thủ Fix Nóng',
-    color: '#2ef4cc', prop: 'Chuột dây & Ngón tay thối', pet: 'Robot Mini',
+    color: '#2ef4cc', prop: 'Chuột dây & Ngón tay thối', pet: 'Rái cá áo lông nâu',
     playstyle: 'Áp sát · Kéo vào tầm đấm',
     stats: { speed: 400, reach: 165, punchDamage: 6, kickDamage: 9.1, sweepDamage: 11, superDamage: 41 },
     special1: {
@@ -178,7 +179,7 @@ export const FIGHTERS = {
 
   trieu: buildFighter({
     id: 'trieu', name: 'Triều', role: 'Developer', title: 'Cao Thủ Chế Độ Ngủ',
-    color: '#ff637e', prop: 'Tai nghe TWS & Tạ 20kg', pet: 'Hamster',
+    color: '#ff637e', prop: 'Tai nghe TWS & Tạ 20kg', pet: 'Capybara',
     stats: { speed: 376, reach: 163, punchDamage: 5.5, kickDamage: 9.5, superDamage: 40 },
     special1: {
       name: 'Phi Tai Nghe TWS', projectileStyle: 'tws_earbuds', trajectory: 'linear',

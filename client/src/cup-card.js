@@ -1,6 +1,6 @@
-import { getFighterConfig } from '../../shared/fighters.js?v=cup2';
-import { personName, roundName, sideNote, sideText } from './cup-text.js?v=cup2';
-import { fitText } from './result-card.js?v=cup2';
+import { getFighterConfig } from '../../shared/fighters.js?v=art2';
+import { personName, roundName, sideNote, sideText } from './cup-text.js?v=art2';
+import { fitText } from './result-card.js?v=art2';
 
 const SIZE = 1080;
 const PIXEL_FONT = 'Silkscreen, monospace';

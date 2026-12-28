@@ -1,5 +1,5 @@
-import { getFighterConfig } from '../../shared/fighters.js?v=cup2';
-import { matchName, personName, personalLine, roundName, sideNote, sideText } from './cup-text.js?v=cup2';
+import { getFighterConfig } from '../../shared/fighters.js?v=art2';
+import { matchName, personName, personalLine, roundName, sideNote, sideText } from './cup-text.js?v=art2';
 
 const MIN_ENTRANTS = 3;
 const MAX_ENTRANTS = 8;
