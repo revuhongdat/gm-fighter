@@ -1,8 +1,8 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=art2';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx4';
-import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx4';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx5';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx5';
 import { PixelRig } from './pixel-rig.js?v=art2';
 
 // Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.
@@ -112,8 +112,9 @@ export class GameRenderer {
       this.drawFighter(ctx, f, isMirror, state.phase, nowSec);
     }
 
+    for (const ef of state.effects) if (ef.kind === 'dat_palm_launch') this.drawEffect(ctx, ef);
     for (const proj of state.projectiles) this.drawProjectile(ctx, proj, nowSec);
-    for (const ef of state.effects) this.drawEffect(ctx, ef);
+    for (const ef of state.effects) if (ef.kind !== 'dat_palm_launch') this.drawEffect(ctx, ef);
 
     if (state.phase === MatchPhase.FINISH_CUTSCENE && state.cutscene) {
       this.drawCutscene(ctx, state.cutscene, nowSec);
@@ -402,6 +403,16 @@ export class GameRenderer {
     const progress = 1 - ef.life / ef.maxLife;
     ctx.save();
     ctx.translate(ef.x, ef.y);
+
+    if (ef.kind === 'dat_palm_launch') {
+      if (!this.reduceMotion) {
+        ctx.scale(ef.facing || 1, 1);
+        ctx.globalAlpha = Math.max(0, 1 - progress);
+        drawSkillLayer(ctx, this.skillAtlases, 'dat-palm-launch', progress, 0.70);
+      }
+      ctx.restore();
+      return;
+    }
 
     // Tạ chỉ tạo sóng chấn động sau khi chạm sàn. Giữ vòng thấp để không che đấu thủ.
     if (ef.kind === 'floor_dust' && ef.style === 'dumbbell_lob' && !this.reduceMotion) {

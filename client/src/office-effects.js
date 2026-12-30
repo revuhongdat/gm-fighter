@@ -250,11 +250,6 @@ export function drawOfficeProjectile(ctx, p, nowSec, reduceMotion = false) {
 
   // Nếu là Ngón Tay Thối của Đạt: vẽ sóng xung kích comic lớn + nhãn #@!*
   if (p.style === 'middle_finger') {
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * (0.85 + Math.sin(nowSec * 30) * 0.12), 0, TAU);
-    ctx.stroke();
     ctx.drawImage(image, -36, -36, 72, 72);
     ctx.font = '700 22px Silkscreen, monospace';
     ctx.textAlign = 'center';
@@ -279,13 +274,19 @@ export function drawOfficeProjectile(ctx, p, nowSec, reduceMotion = false) {
     }
   }
 
-  // Sóng bass cho Tai nghe TWS của Triều
+  // Ba nhịp bass nở ra sau tai nghe, để phần đầu của đạn luôn dễ đọc.
   if (p.style === 'tws_earbuds') {
-    ctx.strokeStyle = '#ff637e';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 6 + (nowSec * 24) % 10, -0.8, 0.8);
-    ctx.stroke();
+    for (let i = 0; i < (reduceMotion ? 1 : 3); i += 1) {
+      const age = reduceMotion ? 0.4 : (nowSec * 3.6 + p.id * 0.13 + i / 3) % 1;
+      ctx.globalAlpha = (1 - age) * 0.78;
+      ctx.strokeStyle = i === 0 ? '#ffe0f0' : '#ff637e';
+      ctx.lineWidth = i === 0 ? 3 : 2;
+      ctx.beginPath();
+      ctx.ellipse(-r * (0.36 + age), 0, 6 + age * 10, r * (0.57 + age * 0.6),
+        0, Math.PI * 0.52, Math.PI * 1.48);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Đường Bézier và các điểm neo cho Pen Tool, vòng sơn xoáy cho Bão Màu.
@@ -302,7 +303,7 @@ export function drawOfficeProjectile(ctx, p, nowSec, reduceMotion = false) {
   }
 
   // Vệt đuôi tốc độ
-  if (p.trajectory !== 'lob' && p.style !== 'pen_tool') {
+  if (p.trajectory !== 'lob' && p.style !== 'pen_tool' && p.style !== 'tws_earbuds') {
     for (let i = -1; i <= 1; i += 1) {
       const len = r * (1.8 - Math.abs(i) * 0.5);
       ctx.fillStyle = p.style === 'brush' ? RGB[i + 1] : i ? color : WHITE;

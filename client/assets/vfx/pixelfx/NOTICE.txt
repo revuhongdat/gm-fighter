@@ -15,3 +15,5 @@ mic-floor-wave: projectiles/energy-disc
 keyboard-zap: lightning/zap-hit
 storm-burst: explosions/firework-burst
 Custom palettes are used for storm-paint, hotline-wave and mic-floor-wave.
+dat-palm-launch: water/wave-crash, custom amber palette, transparent actor-free export
+at 20 fps, cropped and sampled to eight launch frames.

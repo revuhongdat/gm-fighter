@@ -781,6 +781,14 @@ export class FightingEngine {
       life: isLob || isWhip ? 1.75 : travel / spec.projectileSpeed,
     });
 
+    // Chưởng lực chỉ lóe đúng lúc đạn được phóng, độc lập với va chạm.
+    if (spec.projectileStyle === 'middle_finger') {
+      this.effects.push({
+        id: this.nextId++, kind: 'dat_palm_launch', x, y, facing: f.facing,
+        life: 0.20, maxLife: 0.20,
+      });
+    }
+
     if (playPop && (spec.burstCount > 1 || isWhip)) {
       events.push({ type: 'projectile_pop', slot: f.slot, sfx: spec.sfx });
     }

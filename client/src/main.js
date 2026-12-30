@@ -1,12 +1,12 @@
 import { CPU_LEVELS, DEFAULT_CPU_LEVEL, DT, MatchPhase, isCpuLevel } from '/shared/constants.js?v=art2';
 import { blendFrames, NetworkFrames } from './motion.js?v=art2';
 import { pickDialogue } from '/shared/dialogue.js?v=art2';
-import { FightingEngine, computeAIInput } from '/shared/engine.js?v=pixelfx4';
+import { FightingEngine, computeAIInput } from '/shared/engine.js?v=pixelfx5';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { RANDOM_STAGE, STAGES, isStageChoice, pickStage } from '/shared/stages.js?v=art2';
 import { SoundEngine } from './audio.js?v=art2';
 import { NetworkClient } from './network.js?v=art2';
-import { GameRenderer } from './renderer.js?v=pixelfx4';
+import { GameRenderer } from './renderer.js?v=pixelfx5';
 import { cupCardFileName, drawCupCard } from './cup-card.js?v=art2';
 import { matchTag, pauseLines, resultLine, stillIn } from './cup-text.js?v=art2';
 import { renderCup, renderCupClock } from './cup-view.js?v=art2';

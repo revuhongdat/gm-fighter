@@ -8,6 +8,7 @@ const layers = {
   'mic-floor-wave': { w: 88, h: 43, x: 68, y: 21, opacity: 0.84, aspectY: 0.53 },
   'keyboard-zap': { w: 108, h: 68, x: 64, y: 36, opacity: 0.74 },
   'storm-burst': { w: 153, h: 144, x: 78, y: 68, opacity: 0.78, aspectY: 0.8 },
+  'dat-palm-launch': { w: 159, h: 53, x: 48, y: 30, opacity: 0.72, aspectY: 0.8 },
   'spell-charge': { w: 120, h: 86, x: 59, y: 58, opacity: 0.48 },
 };
 
@@ -18,8 +19,8 @@ const groups = {
   'mic-floor-wave': ['mic_feedback_low'],
   'arcane-orb': ['lotus_bug', 'kettle_throw', 'boba_cup_lob', 'crystal', 'trophy_lob'],
   'energy-disc': ['mallet_lob', 'dumbbell_lob', 'clipboard_low', 'laptop_spin', 'coin'],
-  'laser-bolt': ['boba_gatling', 'tws_earbuds', 'pen_tool', 'chat'],
-  'energy-core': ['pink_phone_lob', 'flow', 'cube', 'calculator_lob', 'middle_finger'],
+  'laser-bolt': ['boba_gatling', 'pen_tool', 'chat'],
+  'energy-core': ['pink_phone_lob', 'flow', 'cube', 'calculator_lob'],
 };
 
 export const skillEffectByStyle = Object.fromEntries(
