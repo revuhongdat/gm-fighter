@@ -7,3 +7,11 @@ https://www.spritefusion.com/pixel-art-vfx
 
 Skill layers exported with --sheet --no-actor --bg none --fps 20, sampled to eight frames each.
 Sources: arcane/arcane-orb, projectiles/energy-disc, projectiles/laser-bolt, scifi/energy-core, arcane/spell-charge.
+
+Signature effects are cropped and sampled to eight frames from these transparent exports:
+storm-paint: fire/fire-tornado
+hotline-wave: water/wave-crash
+mic-floor-wave: projectiles/energy-disc
+keyboard-zap: lightning/zap-hit
+storm-burst: explosions/firework-burst
+Custom palettes are used for storm-paint, hotline-wave and mic-floor-wave.

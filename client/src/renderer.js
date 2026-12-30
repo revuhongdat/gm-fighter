@@ -1,8 +1,8 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=art2';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=art2';
-import { drawSkillLayer, skillEffectByStyle, skillEffectFiles } from './skill-fx.js?v=pixelfx2';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx3';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx3';
 import { PixelRig } from './pixel-rig.js?v=art2';
 
 // Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.
@@ -403,6 +403,14 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(ef.x, ef.y);
 
+    const signature = signatureImpactByStyle[ef.style];
+    if (signature && !this.reduceMotion) {
+      const phase = Math.max(0, Math.min(1, progress));
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, (1 - phase) * 2.5);
+      drawSkillLayer(ctx, this.skillAtlases, signature, phase, 0.85);
+      ctx.restore();
+    }
     const atlas = IMPACT_ATLASES[ef.kind];
     const image = this.impactAtlases.get(ef.kind);
     if (atlas && image && !this.reduceMotion) {

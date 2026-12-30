@@ -274,18 +274,6 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
     ctx.fillRect(-r * 3.9 - 3, r * 0.55 - 3, 6, 6);
     ctx.fillRect(-r * 1.55 - 3, -3, 6, 6);
   }
-  if (p.style === 'color_storm') {
-    ctx.lineCap = 'round';
-    ctx.rotate(nowSec * 9 + p.id);
-    for (let i = 0; i < RGB.length; i += 1) {
-      const a = TAU * i / RGB.length;
-      ctx.strokeStyle = RGB[i];
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.04, r * 0.59, a, 0.2, 2.9);
-      ctx.stroke();
-    }
-  }
 
   // Vệt đuôi tốc độ
   if (p.trajectory !== 'lob' && p.style !== 'pen_tool') {
@@ -300,7 +288,6 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
 
   const spins =
     p.style === 'dumbbell_lob' ||
-    p.style === 'keyboard_throw' ||
     p.style === 'mallet_lob' ||
     p.style === 'laptop_spin' ||
     p.style === 'boba_cup_lob' ||
@@ -310,6 +297,7 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
     p.style === 'cube';
 
   if (p.style === 'coin') ctx.scale(0.38 + 0.62 * Math.abs(Math.cos(pulse)), 1);
+  if (p.style === 'keyboard_throw') ctx.rotate(Math.sin(nowSec * 19 + p.id) * 0.22);
   if (spins) ctx.rotate(nowSec * 12);
   ctx.drawImage(image, -r, -r, r * 2, r * 2);
   ctx.restore();

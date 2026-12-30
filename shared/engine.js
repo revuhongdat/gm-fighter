@@ -983,6 +983,7 @@ export class FightingEngine {
     this.effects.push({
       id: this.nextId++,
       kind: knockdown ? 'heavy_spark' : 'hit_spark',
+      style: projectile?.style,
       x: hitX,
       y: hitY,
       facing: direction,
@@ -1050,6 +1051,7 @@ export class FightingEngine {
           this.effects.push({
             id: this.nextId++,
             kind: 'floor_dust',
+            style: p.style,
             x: p.x,
             y: FLOOR_Y - 6,
             facing: p.facing,
@@ -1215,6 +1217,7 @@ export class FightingEngine {
       effects: this.effects.map((e) => ({
         id: e.id,
         kind: e.kind,
+        style: e.style,
         label: e.label || '',
         x: Math.round(e.x),
         y: Math.round(e.y),
