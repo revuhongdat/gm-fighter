@@ -65,16 +65,21 @@ tv.ws.send(JSON.stringify({ type: 'join_room', code: roomCode, role: 'spectator'
 await waitFor(tv, (m) => m.type === 'joined' && m.role === 'spectator');
 
 // Chỉ chủ phòng đổi được sàn, giá trị lạ bị bỏ qua.
-const stageAfter = async (client, stage) => {
-  client.ws.send(JSON.stringify({ type: 'select_stage', stage }));
+const stageAfter = async (client, stage, slot = 'p1') => {
   client.msgs.length = 0;
+  client.ws.send(JSON.stringify({ type: 'select_stage', stage }));
+  // Ready=true đánh dấu phản hồi sau select_stage, tránh đọc bản tin phòng cũ còn trên đường truyền.
+  client.ws.send(JSON.stringify({ type: 'toggle_ready', ready: true }));
+  const acknowledged = await waitFor(client, m => m.type === 'room_update' && m.players[slot]?.ready);
   client.ws.send(JSON.stringify({ type: 'toggle_ready', ready: false }));
-  return (await waitFor(client, (m) => m.type === 'room_update')).stage;
+  await waitFor(client, m => m.receivedAt >= acknowledged.receivedAt &&
+    m.type === 'room_update' && m.players[slot]?.ready === false);
+  return acknowledged.stage;
 };
 const settle = () => wait(100);
 assert.equal(await stageAfter(p1, 'gymo'), 'gymo');
 await settle();
-assert.equal(await stageAfter(p2, 'random'), 'gymo');
+assert.equal(await stageAfter(p2, 'random', 'p2'), 'gymo');
 await settle();
 assert.equal(await stageAfter(p1, 'constructor'), 'gymo');
 
