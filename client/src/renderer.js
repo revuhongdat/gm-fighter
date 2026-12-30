@@ -1,8 +1,8 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=art2';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx3';
-import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx3';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx4';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx4';
 import { PixelRig } from './pixel-rig.js?v=art2';
 
 // Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.
@@ -392,7 +392,7 @@ export class GameRenderer {
       ctx.arc(-4, -5, 4, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      drawOfficeProjectile(ctx, p, nowSec);
+      drawOfficeProjectile(ctx, p, nowSec, this.reduceMotion);
     }
 
     ctx.restore();
@@ -402,6 +402,18 @@ export class GameRenderer {
     const progress = 1 - ef.life / ef.maxLife;
     ctx.save();
     ctx.translate(ef.x, ef.y);
+
+    // Tạ chỉ tạo sóng chấn động sau khi chạm sàn. Giữ vòng thấp để không che đấu thủ.
+    if (ef.kind === 'floor_dust' && ef.style === 'dumbbell_lob' && !this.reduceMotion) {
+      const radius = 20 + 112 * progress;
+      ctx.globalAlpha = (1 - progress) * 0.82;
+      ctx.strokeStyle = '#ffe0a1';
+      ctx.lineWidth = 2.5 + 2 * (1 - progress);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius, radius * 0.16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     const signature = signatureImpactByStyle[ef.style];
     if (signature && !this.reduceMotion) {

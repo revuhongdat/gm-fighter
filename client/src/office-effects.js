@@ -200,7 +200,7 @@ function emblem(style) {
   return result;
 }
 
-export function drawOfficeProjectile(ctx, p, nowSec) {
+export function drawOfficeProjectile(ctx, p, nowSec, reduceMotion = false) {
   const { image, color } = emblem(p.style);
   const r = p.radius;
   const pulse = nowSec * 13 + p.id;
@@ -211,15 +211,41 @@ export function drawOfficeProjectile(ctx, p, nowSec) {
   if (p.style === 'wired_mouse') {
     const ox = (p.originX - p.x) * p.facing;
     const oy = p.originY - p.y;
+    const bend = oy - Math.sin(nowSec * 22) * 16;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(ox, oy);
-    ctx.quadraticCurveTo(ox * 0.5, oy - Math.sin(nowSec * 22) * 16, -6, 0);
+    ctx.quadraticCurveTo(ox * 0.5, bend, -6, 0);
     ctx.stroke();
     ctx.strokeStyle = '#2ef4cc';
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    // Xung ngắn bám đúng đường cáp. Đảo chiều khi chuột thu về, không kéo dài tầm nhìn của đòn.
+    if (!reduceMotion && Math.hypot(ox, oy) > 24) {
+      const direction = p.returning ? -1 : 1;
+      const travel = (nowSec * 3.2 + p.id * 0.19) % 1;
+      const tip = p.returning ? 1 - travel : travel;
+      const span = Math.min(0.27, 56 / Math.hypot(ox, oy));
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i += 1) {
+        const t = Math.max(0, Math.min(1, tip - direction * span * (1 - i / 6)));
+        const inv = 1 - t;
+        const x = ox * inv - 6 * t * t;
+        const y = oy * inv * inv + 2 * bend * inv * t;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#54f7ff';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = '#edffff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
   }
 
   // Nếu là Ngón Tay Thối của Đạt: vẽ sóng xung kích comic lớn + nhãn #@!*

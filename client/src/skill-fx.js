@@ -18,7 +18,7 @@ const groups = {
   'mic-floor-wave': ['mic_feedback_low'],
   'arcane-orb': ['lotus_bug', 'kettle_throw', 'boba_cup_lob', 'crystal', 'trophy_lob'],
   'energy-disc': ['mallet_lob', 'dumbbell_lob', 'clipboard_low', 'laptop_spin', 'coin'],
-  'laser-bolt': ['boba_gatling', 'tws_earbuds', 'pen_tool', 'chat', 'wired_mouse'],
+  'laser-bolt': ['boba_gatling', 'tws_earbuds', 'pen_tool', 'chat'],
   'energy-core': ['pink_phone_lob', 'flow', 'cube', 'calculator_lob', 'middle_finger'],
 };
 

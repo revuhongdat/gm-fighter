@@ -1213,6 +1213,7 @@ export class FightingEngine {
         originY: Math.round(p.originY),
         facing: p.facing,
         radius: p.radius,
+        returning: p.trajectory === 'whip' ? p.returning : undefined,
       })),
       effects: this.effects.map((e) => ({
         id: e.id,
