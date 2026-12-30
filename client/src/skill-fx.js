@@ -18,7 +18,7 @@ const groups = {
   'keyboard-zap': ['keyboard_throw'],
   'hotline-wave': ['sound_wave'],
   'mic-floor-wave': ['mic_feedback_low'],
-  'arcane-orb': ['lotus_bug', 'kettle_throw', 'crystal', 'trophy_lob'],
+  'arcane-orb': ['kettle_throw', 'crystal', 'trophy_lob'],
   'energy-disc': ['mallet_lob', 'dumbbell_lob', 'laptop_spin', 'coin'],
   'laser-bolt': ['pen_tool', 'chat'],
   'energy-core': ['pink_phone_lob', 'cube', 'calculator_lob'],

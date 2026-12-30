@@ -1,8 +1,8 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=art2';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx7';
-import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx7';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx8';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx8';
 import { PixelRig } from './pixel-rig.js?v=art2';
 
 // Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.
@@ -352,15 +352,21 @@ export class GameRenderer {
     }
 
     if (p.style === 'lotus_bug') {
+      // Cánh quay quanh lõi đạn, không để lại các đốm trông như đạn phụ.
+      const r = p.radius;
       ctx.save();
-      ctx.rotate(nowSec * 8);
-      ctx.fillStyle = '#fde047';
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 3;
+      if (!this.reduceMotion) ctx.rotate(nowSec * 4 + p.id * 0.29);
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#68252c';
       for (let i = 0; i < 8; i += 1) {
         ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = i % 2 ? '#f78f9e' : '#ffb4bb';
         ctx.beginPath();
-        ctx.ellipse(22, 0, 14, 7, 0, 0, Math.PI * 2);
+        ctx.moveTo(r * 0.40, 0);
+        ctx.quadraticCurveTo(r * 0.76, -r * 0.46, r * 1.15, 0);
+        ctx.quadraticCurveTo(r * 0.76, r * 0.46, r * 0.40, 0);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
@@ -375,7 +381,7 @@ export class GameRenderer {
       ctx.font = '700 13px Silkscreen, monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fff';
-      ctx.fillText('BUG', 0, -24);
+      ctx.fillText('BUG', 0, 4);
     } else if (p.style === 'boba_gatling') {
       // Mỗi viên có vệt riêng, ngắn hơn khoảng cách giữa các viên và nằm sau lõi.
       const tail = p.radius * 2.9;
@@ -432,6 +438,21 @@ export class GameRenderer {
       ctx.ellipse(0, 0, radius, radius * 0.16, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
+    }
+
+    // Phi Mõ Gỗ nở vòng từ đúng điểm chạm, vòng sát sàn dẹt theo phối cảnh.
+    if (ef.style === 'mallet_lob' && !this.reduceMotion) {
+      const phase = Math.max(0, Math.min(1, progress));
+      const onFloor = ef.kind === 'floor_dust';
+      const radius = 10 + (onFloor ? 72 : 48) * phase;
+      ctx.save();
+      ctx.globalAlpha *= (1 - phase) * 0.9;
+      ctx.strokeStyle = '#ffe498';
+      ctx.lineWidth = 4 - phase * 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius, radius * (onFloor ? 0.20 : 0.82), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     const signature = signatureImpactByStyle[ef.style];
