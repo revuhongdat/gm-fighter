@@ -10,6 +10,7 @@ const layers = {
   'storm-burst': { w: 153, h: 144, x: 78, y: 68, opacity: 0.78, aspectY: 0.8 },
   'dat-palm-launch': { w: 159, h: 53, x: 48, y: 30, opacity: 0.72, aspectY: 0.8 },
   'milk-tea-splash': { w: 126, h: 64, x: 63, y: 51, opacity: 0.9 },
+  'pink-phone-spark': { w: 136, h: 80, x: 44, y: 44, opacity: 0.83 },
   'spell-charge': { w: 120, h: 86, x: 59, y: 58, opacity: 0.48 },
 };
 
@@ -20,15 +21,15 @@ const groups = {
   'mic-floor-wave': ['mic_feedback_low'],
   'arcane-orb': ['kettle_throw', 'crystal', 'trophy_lob'],
   'energy-disc': ['mallet_lob', 'dumbbell_lob', 'laptop_spin', 'coin'],
-  'laser-bolt': ['pen_tool', 'chat'],
-  'energy-core': ['pink_phone_lob', 'cube', 'calculator_lob'],
+  'laser-bolt': ['pen_tool'],
+  'energy-core': ['cube', 'calculator_lob'],
 };
 
 export const skillEffectByStyle = Object.fromEntries(
   Object.entries(groups).flatMap(([effect, styles]) => styles.map(style => [style, effect]))
 );
 
-export const signatureImpactByStyle = { color_storm: 'storm-burst', keyboard_throw: 'keyboard-zap', boba_cup_lob: 'milk-tea-splash' };
+export const signatureImpactByStyle = { color_storm: 'storm-burst', keyboard_throw: 'keyboard-zap', boba_cup_lob: 'milk-tea-splash', pink_phone_lob: 'pink-phone-spark' };
 
 export const skillEffectFiles = Object.keys(layers);
 

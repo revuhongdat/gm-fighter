@@ -140,7 +140,7 @@ function emblem(style) {
     case 'chat':
       path([7,5, 25,5, 29,9, 29,20, 25,24, 16,24, 8,30, 8,24, 3,20, 3,9], color);
       for (const x of [10, 16, 22]) disc(x, 16, 1.8, '#710d6a', null);
-      disc(26, 6, 4, '#fc4065');
+      disc(26, 6, 3.5, '#fc4065');
       break;
     case 'pink_phone_lob':
     case 'phone':
@@ -356,8 +356,19 @@ export function drawOfficeProjectile(ctx, p, nowSec, reduceMotion = false) {
     ctx.restore();
   }
 
+  // Mỗi đạn là một bong bóng chat. Chỉ thêm hai pixel phía sau để giữ khoảng trống giữa các phát.
+  if (p.style === 'chat' && !reduceMotion) {
+    ctx.save();
+    const pulse = (nowSec * 4 + p.id * 0.13) % 1;
+    ctx.globalAlpha = (1 - pulse) * 0.55;
+    ctx.fillStyle = '#ffb3dd';
+    ctx.fillRect(-r * (0.9 + pulse * 0.45), -3, 4, 4);
+    ctx.fillRect(-r * (1.26 + pulse * 0.45), 2, 2, 2);
+    ctx.restore();
+  }
+
   // Vệt đuôi tốc độ
-  if (p.trajectory !== 'lob' && p.style !== 'pen_tool' && p.style !== 'tws_earbuds' && p.style !== 'flow' && p.style !== 'clipboard_low') {
+  if (p.trajectory !== 'lob' && p.style !== 'pen_tool' && p.style !== 'tws_earbuds' && p.style !== 'flow' && p.style !== 'clipboard_low' && p.style !== 'chat') {
     for (let i = -1; i <= 1; i += 1) {
       const len = r * (1.8 - Math.abs(i) * 0.5);
       ctx.fillStyle = p.style === 'brush' ? RGB[i + 1] : i ? color : WHITE;

@@ -936,7 +936,7 @@ export class FightingEngine {
       this.effects.push({
         id: this.nextId++,
         kind: 'block_spark',
-        style: ['boba_cup_lob', 'mallet_lob'].includes(projectile?.style) ? projectile.style : undefined,
+        style: ['boba_cup_lob', 'mallet_lob', 'pink_phone_lob'].includes(projectile?.style) ? projectile.style : undefined,
         x: hitX,
         y: hitY,
         facing: direction,
