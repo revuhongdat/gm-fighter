@@ -17,3 +17,5 @@ storm-burst: explosions/firework-burst
 Custom palettes are used for storm-paint, hotline-wave and mic-floor-wave.
 dat-palm-launch: water/wave-crash, custom amber palette, transparent actor-free export
 at 20 fps, cropped and sampled to eight launch frames.
+milk-tea-splash: water/splash, custom milk-tea palette with stone disabled, transparent actor-free export
+at 30 fps, cropped and sampled to eight contact frames.

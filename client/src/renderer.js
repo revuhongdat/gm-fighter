@@ -1,8 +1,8 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=art2';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx6';
-import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx6';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx7';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx7';
 import { PixelRig } from './pixel-rig.js?v=art2';
 
 // Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.
@@ -377,9 +377,17 @@ export class GameRenderer {
       ctx.fillStyle = '#fff';
       ctx.fillText('BUG', 0, -24);
     } else if (p.style === 'boba_gatling') {
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.45)';
+      // Mỗi viên có vệt riêng, ngắn hơn khoảng cách giữa các viên và nằm sau lõi.
+      const tail = p.radius * 2.9;
+      const glow = ctx.createLinearGradient(-tail, 0, -p.radius * 0.45, 0);
+      glow.addColorStop(0, '#f59e0b00');
+      glow.addColorStop(1, '#ffca75e0');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.ellipse(-16, 0, 22, 9, 0, 0, Math.PI * 2);
+      ctx.moveTo(-tail, 0);
+      ctx.lineTo(-p.radius * 0.48, -p.radius * 0.41);
+      ctx.lineTo(-p.radius * 0.48, p.radius * 0.41);
+      ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#29170a';
       ctx.strokeStyle = '#f59e0b';

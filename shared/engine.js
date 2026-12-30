@@ -936,6 +936,7 @@ export class FightingEngine {
       this.effects.push({
         id: this.nextId++,
         kind: 'block_spark',
+        style: projectile?.style === 'boba_cup_lob' ? projectile.style : undefined,
         x: hitX,
         y: hitY,
         facing: direction,
