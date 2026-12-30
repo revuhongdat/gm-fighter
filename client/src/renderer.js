@@ -1,8 +1,8 @@
 import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEIGHT, STAGE_WIDTH, FighterState } from '/shared/constants.js?v=art2';
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
-import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx5';
-import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx5';
+import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=pixelfx6';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles, signatureImpactByStyle } from './skill-fx.js?v=pixelfx6';
 import { PixelRig } from './pixel-rig.js?v=art2';
 
 // Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.

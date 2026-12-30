@@ -18,9 +18,9 @@ const groups = {
   'hotline-wave': ['sound_wave'],
   'mic-floor-wave': ['mic_feedback_low'],
   'arcane-orb': ['lotus_bug', 'kettle_throw', 'boba_cup_lob', 'crystal', 'trophy_lob'],
-  'energy-disc': ['mallet_lob', 'dumbbell_lob', 'clipboard_low', 'laptop_spin', 'coin'],
+  'energy-disc': ['mallet_lob', 'dumbbell_lob', 'laptop_spin', 'coin'],
   'laser-bolt': ['boba_gatling', 'pen_tool', 'chat'],
-  'energy-core': ['pink_phone_lob', 'flow', 'cube', 'calculator_lob'],
+  'energy-core': ['pink_phone_lob', 'cube', 'calculator_lob'],
 };
 
 export const skillEffectByStyle = Object.fromEntries(

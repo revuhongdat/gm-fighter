@@ -1,5 +1,5 @@
 import { FIGHTER_LIST } from '/shared/fighters.js?v=art2';
-import { STAGE_WIDTH } from '/shared/constants.js?v=art2';
+import { FLOOR_Y, STAGE_WIDTH } from '/shared/constants.js?v=art2';
 
 const TAU = 2 * Math.PI;
 const INK = '#0b1024';
@@ -302,8 +302,62 @@ export function drawOfficeProjectile(ctx, p, nowSec, reduceMotion = false) {
     ctx.fillRect(-r * 1.55 - 3, -3, 6, 6);
   }
 
+  // Hai nhánh chỉ là vệt đuôi, gặp nhau tại lõi đạn thay vì tạo thêm đạn giả.
+  if (p.style === 'flow') {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.45, 0);
+    ctx.lineTo(-r * 1.45, 0);
+    ctx.lineTo(-r * 2.05, -r * 0.65);
+    ctx.lineTo(-r * 3.0, -r * 0.65);
+    ctx.moveTo(-r * 1.45, 0);
+    ctx.lineTo(-r * 2.05, r * 0.65);
+    ctx.lineTo(-r * 3.0, r * 0.65);
+    ctx.strokeStyle = '#19334f';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = '#91e8ff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    if (!reduceMotion) {
+      const t = (nowSec * 4 + p.id * 0.19) % 1;
+      ctx.fillStyle = '#e9fcff';
+      const x = -r * (1.45 + t * 1.55);
+      const y = r * 0.65 * Math.min(1, t * 2.6);
+      ctx.fillRect(x - 2, -y - 2, 4, 4);
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+    }
+    ctx.restore();
+  }
+
+  // Vệt nằm trên mặt sàn và kéo về sau bảng kẹp. Không kéo hiệu ứng qua trước mũi đạn.
+  if (p.style === 'clipboard_low') {
+    ctx.save();
+    const floor = FLOOR_Y - p.y - 6;
+    const wake = ctx.createLinearGradient(-r * 3.4, 0, 0, 0);
+    wake.addColorStop(0, '#54bbff00');
+    wake.addColorStop(1, '#78dfffbd');
+    ctx.fillStyle = wake;
+    ctx.beginPath();
+    ctx.moveTo(-r * 3.4, floor);
+    ctx.quadraticCurveTo(-r * 1.1, floor - 3, 0, floor - 7);
+    ctx.quadraticCurveTo(-r * 0.4, floor + 5, -r * 3.4, floor);
+    ctx.fill();
+    if (!reduceMotion) {
+      ctx.fillStyle = '#a9e7ff';
+      for (let i = 0; i < 4; i += 1) {
+        const t = (nowSec * 3.5 + i * 0.25) % 1;
+        ctx.globalAlpha = (1 - t) * 0.64;
+        ctx.fillRect(-r * (0.48 + t * 2.5), floor - 3 - t * (5 + i), 3, 2);
+      }
+    }
+    ctx.restore();
+  }
+
   // Vệt đuôi tốc độ
-  if (p.trajectory !== 'lob' && p.style !== 'pen_tool' && p.style !== 'tws_earbuds') {
+  if (p.trajectory !== 'lob' && p.style !== 'pen_tool' && p.style !== 'tws_earbuds' && p.style !== 'flow' && p.style !== 'clipboard_low') {
     for (let i = -1; i <= 1; i += 1) {
       const len = r * (1.8 - Math.abs(i) * 0.5);
       ctx.fillStyle = p.style === 'brush' ? RGB[i + 1] : i ? color : WHITE;
