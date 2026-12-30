@@ -2,7 +2,16 @@ import { COMEBACK_DAMAGE_BONUS, FLOOR_Y, MAX_HP, MAX_RAGE, MatchPhase, STAGE_HEI
 import { FIGHTER_LIST, getFighterConfig } from '/shared/fighters.js?v=art2';
 import { STAGES } from '/shared/stages.js?v=art2';
 import { drawOfficeProjectile, drawOfficeSuper } from './office-effects.js?v=art2';
+import { drawSkillLayer, skillEffectByStyle, skillEffectFiles } from './skill-fx.js?v=pixelfx2';
 import { PixelRig } from './pixel-rig.js?v=art2';
+
+// Tọa độ pivot tính từ điểm va chạm, cùng kích thước ô với các PNG đã xuất.
+const IMPACT_ATLASES = {
+  hit_spark: { file: 'hit-spark', w: 136, h: 80, frames: 9, x: 44, y: 44, scale: 1.1 },
+  heavy_spark: { file: 'crit-hit', w: 216, h: 136, frames: 12, x: 84, y: 80, scale: 0.95 },
+  block_spark: { file: 'shield-block', w: 148, h: 104, frames: 12, x: 57, y: 44, scale: 0.95, reverse: true },
+  floor_dust: { file: 'ground-slam', w: 288, h: 208, frames: 15, x: 144, y: 164, scale: 0.85 },
+};
 
 const CALLOUT_COLORS = { 'LOW BREAK!': '#38bdf8' };
 
@@ -13,6 +22,8 @@ export class GameRenderer {
     this.images = { stage: null, fighters: {} };
     this.stageId = null;
     this.loads = new Map();
+    this.impactAtlases = new Map();
+    this.skillAtlases = new Map();
     this.rig = new PixelRig();
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Cỡ chữ theo kích thước hiển thị của sàn đấu, không đọc layout ở mỗi khung hình.
@@ -48,7 +59,15 @@ export class GameRenderer {
       const sprites = await Promise.all(entries.map(async ([name, url]) => [name, await load(url)]));
       this.images.fighters[id] = Object.fromEntries(sprites);
     });
-    await Promise.all([stage, ...tasks]);
+    const effects = Object.entries(IMPACT_ATLASES).map(async ([kind, atlas]) => {
+      const image = await load(`/assets/vfx/pixelfx/${atlas.file}.png`);
+      if (image) this.impactAtlases.set(kind, image);
+    });
+    const skills = skillEffectFiles.map(async name => {
+      const image = await load(`/assets/vfx/pixelfx/${name}.png`);
+      if (image) this.skillAtlases.set(name, image);
+    });
+    await Promise.all([stage, ...tasks, ...effects, ...skills]);
   }
 
   render(state, playerNames = { p1: 'P1', p2: 'P2' }, nowSec = 0) {
@@ -182,6 +201,7 @@ export class GameRenderer {
       const x = 78;
       const y = -135;
       const radius = 32 - 20 * progress;
+      if (!this.reduceMotion) drawSkillLayer(ctx, this.skillAtlases, 'spell-charge', progress, 0.7, x, y);
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = cfg.accentColor;
       ctx.beginPath();
@@ -324,6 +344,11 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(p.facing, 1);
+    const layer = skillEffectByStyle[p.style];
+    if (layer && !this.reduceMotion) {
+      const scale = Math.max(0.48, Math.min(0.95, p.radius / 34));
+      drawSkillLayer(ctx, this.skillAtlases, layer, (nowSec * 2 + p.id * 0.17) % 1, scale);
+    }
 
     if (p.style === 'lotus_bug') {
       ctx.save();
@@ -377,6 +402,22 @@ export class GameRenderer {
     const progress = 1 - ef.life / ef.maxLife;
     ctx.save();
     ctx.translate(ef.x, ef.y);
+
+    const atlas = IMPACT_ATLASES[ef.kind];
+    const image = this.impactAtlases.get(ef.kind);
+    if (atlas && image && !this.reduceMotion) {
+      // Dùng tuổi effect từ snapshot để TV và người chơi thấy cùng khung.
+      const phase = Math.max(0, Math.min(1, progress));
+      const frame = Math.min(atlas.frames - 1, Math.floor(phase * atlas.frames));
+      const { w, h, scale } = atlas;
+      ctx.scale((ef.facing || 1) * (atlas.reverse ? -1 : 1), 1);
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = Math.min(1, (1 - phase) * 3);
+      ctx.drawImage(image, (frame % 4) * w, Math.floor(frame / 4) * h, w, h,
+        -atlas.x * scale, -atlas.y * scale, w * scale, h * scale);
+      ctx.restore();
+      return;
+    }
 
     if (ef.kind === 'floor_dust') {
       ctx.globalAlpha = Math.max(0, 1 - progress);

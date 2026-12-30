@@ -1,0 +1,9 @@
+Sprite sheets exported from PixelFX by Patch, MIT.
+https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826
+Sources: impacts/hit-spark, impacts/crit-hit, impacts/shield-block, impacts/ground-slam.
+Each export uses --sheet --no-actor --bg none. The sheets retain only the opening frames.
+The source effects adapt Sprite Fusion VFX by Hugo Duprez, also MIT (see LICENSE).
+https://www.spritefusion.com/pixel-art-vfx
+
+Skill layers exported with --sheet --no-actor --bg none --fps 20, sampled to eight frames each.
+Sources: arcane/arcane-orb, projectiles/energy-disc, projectiles/laser-bolt, scifi/energy-core, arcane/spell-charge.
